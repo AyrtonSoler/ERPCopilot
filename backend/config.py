@@ -10,7 +10,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # Conexión de administración (crea el esquema y carga datos).
     database_url: str = "postgresql://erp:erp@localhost:5432/erp"
+    # Conexión de la aplicación: rol sin privilegios, sujeto a RLS.
+    app_database_url: str = "postgresql://erp_app:erp_app@localhost:5432/erp"
     seed: int = 42
 
 

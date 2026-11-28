@@ -1,0 +1,6 @@
+area: produccion
+nombre: Producción
+descripcion: Cumplimiento del plan, producción real y paros por línea.
+transaccion: null
+pantalla: /produccion/ordenes
+documentos: [procedimientos_planta, especificaciones_calidad]

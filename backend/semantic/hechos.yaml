@@ -1,0 +1,177 @@
+# Modelo canónico: mapeo de las tablas físicas del ERP a "hechos" con llaves
+# canónicas. Para conectar otra empresa se reescribe este archivo (y el
+# conector), no el agente ni las métricas.
+#
+# Campos de cada hecho:
+#   desde:   tabla o subconsulta con alias
+#   joins:   uniones siempre presentes (muchos a uno, sin multiplicar filas)
+#   filtro:  condición base (p. ej. excluir cancelados)
+#   fecha:   expresión de fecha para el periodo; null = foto a la fecha de corte
+#   granularidad_minima: dimensión de tiempo más fina permitida (por defecto dia)
+#   llaves:  expresiones de las llaves canónicas que usan las dimensiones
+#   alcance: expresión que limita filas por tipo de alcance del usuario
+#            (vendedor_id -> id de usuario; cedis / plantas -> id de la entidad)
+
+ventas:
+  descripcion: Renglones de pedidos no cancelados; la fecha es la del pedido.
+  desde: erp.pedido_lineas pl
+  joins:
+    - JOIN erp.pedidos p ON p.id = pl.pedido_id
+    - JOIN erp.productos pr ON pr.id = pl.producto_id
+    - JOIN erp.clientes cl ON cl.id = p.cliente_id
+  filtro: p.estatus <> 'cancelado'
+  fecha: p.fecha
+  llaves:
+    cliente_id: p.cliente_id
+    pedido_id: p.id
+    producto_id: pl.producto_id
+    linea_id: pr.linea_id
+    cedis_id: p.cedis_id
+    estatus_pedido: p.estatus
+    tipo_cliente: cl.tipo
+    estado_cliente: cl.estado
+  alcance:
+    vendedor_id: p.vendedor_id
+    cedis: p.cedis_id
+
+facturas:
+  descripcion: Facturas emitidas; la fecha es la de la factura.
+  desde: erp.facturas f
+  joins:
+    - JOIN erp.clientes cl ON cl.id = f.cliente_id
+  fecha: f.fecha
+  llaves:
+    cliente_id: f.cliente_id
+    factura_id: f.id
+    pedido_id: f.pedido_id
+    cedis_id: cl.cedis_id
+    tipo_cliente: cl.tipo
+    estado_cliente: cl.estado
+  alcance:
+    vendedor_id: cl.vendedor_id
+    cedis: cl.cedis_id
+
+pagos:
+  descripcion: Pagos recibidos de clientes; la fecha es la del pago.
+  desde: erp.pagos pg
+  joins:
+    - JOIN erp.clientes cl ON cl.id = pg.cliente_id
+  fecha: pg.fecha
+  llaves:
+    cliente_id: pg.cliente_id
+    factura_id: pg.factura_id
+    cedis_id: cl.cedis_id
+    tipo_cliente: cl.tipo
+    metodo_pago: pg.metodo
+  alcance:
+    vendedor_id: cl.vendedor_id
+    cedis: cl.cedis_id
+
+cartera:
+  descripcion: Saldo de cada factura a la fecha de corte (foto, sin periodo).
+  desde: erp.cartera ca
+  joins:
+    - JOIN erp.clientes cl ON cl.id = ca.cliente_id
+  fecha: null
+  llaves:
+    cliente_id: ca.cliente_id
+    factura_id: ca.factura_id
+    cedis_id: cl.cedis_id
+    tipo_cliente: cl.tipo
+    estado_cliente: cl.estado
+    antiguedad: >-
+      CASE WHEN NOT ca.vencida THEN 'al corriente'
+           WHEN ca.dias_vencida <= 30 THEN '1-30 días'
+           WHEN ca.dias_vencida <= 60 THEN '31-60 días'
+           WHEN ca.dias_vencida <= 90 THEN '61-90 días'
+           ELSE 'más de 90 días' END
+  alcance:
+    vendedor_id: cl.vendedor_id
+    cedis: cl.cedis_id
+
+presupuesto:
+  descripcion: Presupuesto mensual por línea de producto.
+  desde: erp.presupuesto pp
+  fecha: make_date(pp.anio, pp.mes, 1)
+  granularidad_minima: mes
+  llaves:
+    linea_id: pp.linea_id
+
+inventario_actual:
+  descripcion: >-
+    Existencias por producto y CEDIS a la fecha de corte, con la demanda
+    (toneladas pedidas) de los últimos 30 días.
+  desde: |-
+    (SELECT e.producto_id, e.cedis_id, e.toneladas, coalesce(d.demanda_30d, 0) AS demanda_30d
+       FROM erp.existencias e
+       LEFT JOIN (SELECT pl.producto_id, p.cedis_id, sum(pl.toneladas) AS demanda_30d
+                    FROM erp.pedido_lineas pl JOIN erp.pedidos p ON p.id = pl.pedido_id
+                   WHERE p.estatus <> 'cancelado' AND p.fecha > erp.fecha_corte() - 30
+                   GROUP BY 1, 2) d USING (producto_id, cedis_id)) inv
+  joins:
+    - JOIN erp.productos pr ON pr.id = inv.producto_id
+  fecha: null
+  llaves:
+    producto_id: inv.producto_id
+    linea_id: pr.linea_id
+    cedis_id: inv.cedis_id
+  alcance:
+    cedis: inv.cedis_id
+
+movimientos:
+  descripcion: Movimientos de inventario (entradas positivas, salidas negativas).
+  desde: erp.inventario_movimientos m
+  joins:
+    - JOIN erp.productos pr ON pr.id = m.producto_id
+  fecha: m.fecha
+  llaves:
+    producto_id: m.producto_id
+    linea_id: pr.linea_id
+    cedis_id: m.cedis_id
+    tipo_movimiento: m.tipo
+  alcance:
+    cedis: m.cedis_id
+
+produccion:
+  descripcion: Órdenes de producción semanales ya iniciadas (sin las programadas).
+  desde: erp.ordenes_produccion op
+  joins:
+    - JOIN erp.productos pr ON pr.id = op.producto_id
+  filtro: op.estatus <> 'programada'
+  fecha: op.semana_inicio
+  granularidad_minima: semana
+  llaves:
+    planta_id: op.planta_id
+    linea_produccion_id: op.linea_produccion_id
+    producto_id: op.producto_id
+    linea_id: pr.linea_id
+  alcance:
+    plantas: op.planta_id
+
+paros:
+  descripcion: Paros de las líneas de producción; la fecha es la de inicio.
+  desde: erp.paros pa
+  joins:
+    - JOIN erp.lineas_produccion lpr ON lpr.id = pa.linea_produccion_id
+  fecha: pa.inicio::date
+  llaves:
+    linea_produccion_id: pa.linea_produccion_id
+    planta_id: lpr.planta_id
+    tipo_paro: pa.tipo
+    causa_paro: pa.causa
+  alcance:
+    plantas: lpr.planta_id
+
+compras:
+  descripcion: Órdenes de compra no canceladas; la fecha es la de emisión.
+  desde: erp.ordenes_compra oc
+  filtro: oc.estatus <> 'cancelada'
+  fecha: oc.fecha
+  llaves:
+    proveedor_id: oc.proveedor_id
+    planta_id: oc.planta_id
+    categoria_compra: oc.categoria
+    estatus_oc: oc.estatus
+    unidad: oc.unidad
+  alcance:
+    plantas: oc.planta_id

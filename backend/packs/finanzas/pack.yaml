@@ -1,0 +1,6 @@
+area: finanzas
+nombre: Finanzas
+descripcion: Margen, facturación, cobranza, cartera y presupuesto.
+transaccion: registrar_pago
+pantalla: /finanzas/cuentas-por-cobrar
+documentos: [politica_cobranza, guia_cierre_mensual]
