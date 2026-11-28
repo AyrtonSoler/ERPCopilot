@@ -42,8 +42,13 @@ data: {"id": "toolu_…", "titulo": "…", "columnas": […], "filas": […], �
 ```
 
 Orden típico: `ruta` → (`herramienta` inicio/fin, `tabla`, `grafica`, `enlace`,
-`transaccion`, `aclaracion`)* → `token`* → `fin`. Un `error` puede llegar en cualquier
-momento y siempre va seguido de `fin`. Para continuar la conversación se manda el
+`transaccion`, `aclaracion`)* → `token`* → [`reemplazo`] → `verificacion` → `fin`. Un
+`error` puede llegar en cualquier momento y siempre va seguido de `fin`.
+
+**El texto de los `token` es provisional** hasta que llega `verificacion`. El front debe
+mostrarlo como borrador ("verificando…"). Si el verificador corrigió la respuesta o se
+abstuvo, antes de `verificacion` llega `reemplazo` con el texto definitivo, que sustituye
+todo lo transmitido. `fin.respuesta` siempre trae el texto definitivo. Para continuar la conversación se manda el
 `conversacion_id` que vino en `fin`; una conversación de otro usuario no se puede
 continuar (se abre una nueva).
 
@@ -57,8 +62,15 @@ continuar (se abre una nueva).
 | `transaccion` | `id`, `tipo_transaccion`, `resumen`, `detalle`, `validaciones[{regla, ok, detalle}]`, `ejecutable`, `mensaje` | Tarjeta con aprobar/rechazar (la aprobación llega en la Fase 6) |
 | `aclaracion` | `mensaje`, `candidatos` | Botones con las opciones |
 | `token` | `texto` | Texto de la respuesta, en streaming |
+| `reemplazo` | `texto` | Sustituye el texto transmitido por el definitivo |
+| `verificacion` | `estado` (verificada, corregida, abstencion, sin_contenido, no_aplica), `cifras_revisadas`, `cifras_sin_respaldo`, `citas_revisadas`, `citas_invalidas`, `parrafos_sin_cita`, `afirmaciones_sin_respaldo`, `revision_citas`, `regenerada` | Sello "cifras verificadas"; aviso si hubo abstención |
 | `error` | `mensaje` | Aviso; el mensaje nunca incluye detalles internos |
 | `fin` | `conversacion_id`, `respuesta`, `pregunta`, `pasos`, `latencia_ms`, `uso{llamadas_llm, tokens_entrada, tokens_salida, tokens_cache_lectura, tokens_cache_escritura, costo_usd, modelos}`, `verificacion`, `datos_sinteticos` | Cierre del turno; costo |
+
+Las citas a documentos aparecen en el texto como `[POL-CRED-01 §3]` (clave del documento
+y número de párrafo); el front puede convertirlas en enlaces al fragmento. Los resultados
+de `buscar_documentos` llegan en los eventos `herramienta` y traen `titulo`, `seccion`,
+`origen` (real o sintético) y el texto de cada fragmento.
 
 Las tablas, gráficas, enlaces y tarjetas se arman **en código** a partir del resultado de
 la herramienta: lo que ve el usuario es exactamente lo que devolvió la base, no algo que

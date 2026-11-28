@@ -17,12 +17,21 @@ class LLMGuionado:
     - `clasificacion`: lo que responde el supervisor (uso "rapido" con esquema).
     - `guion`: lista de pasos del modelo principal. Cada paso es
       {"texto": str} o {"herramientas": [(nombre, args), ...]}, o una función
-      que recibe los mensajes y devuelve uno de esos.
+      que recibe los mensajes y devuelve uno de esos. La reescritura que pide
+      el verificador también consume un paso.
+    - `citas_no_respaldadas`: índices que la revisión de citas (esquema
+      `VerificacionCitas`) marca como no sostenidos; por omisión, ninguno.
     """
 
-    def __init__(self, clasificacion: str = "analitica", guion: list[Paso] | None = None):
+    def __init__(
+        self,
+        clasificacion: str = "analitica",
+        guion: list[Paso] | None = None,
+        citas_no_respaldadas: set[int] | None = None,
+    ):
         self.clasificacion = clasificacion
         self.guion = list(guion or [])
+        self.citas_no_respaldadas = citas_no_respaldadas or set()
         self.llamadas: list[dict[str, Any]] = []
 
     async def completar(
@@ -44,6 +53,7 @@ class LLMGuionado:
                 "messages": list(messages),
                 "tools": tools,
                 "sin_herramientas": sin_herramientas,
+                "esquema": (esquema or {}).get("title"),
             }
         )
         u = Uso(
@@ -53,6 +63,21 @@ class LLMGuionado:
             tokens_salida=20,
             costo_usd=0.0004,
         )
+        if esquema is not None and esquema.get("title") == "VerificacionCitas":
+            afirmaciones = json.loads(messages[-1]["content"])["afirmaciones"]
+            texto = json.dumps(
+                {
+                    "resultados": [
+                        {
+                            "indice": a["indice"],
+                            "respaldada": a["indice"] not in self.citas_no_respaldadas,
+                            "motivo": "guion",
+                        }
+                        for a in afirmaciones
+                    ]
+                }
+            )
+            return Respuesta([{"type": "text", "text": texto}], [], "end_turn", u)
         if esquema is not None:
             texto = json.dumps({"tipo": self.clasificacion, "razon": "guion"})
             return Respuesta([{"type": "text", "text": texto}], [], "end_turn", u)

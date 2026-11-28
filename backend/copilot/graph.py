@@ -2,7 +2,6 @@
 
     guardrails_entrada ─┬─► supervisor ─┬─► especialista ──────┐
                         │               ├─► conversacion ──────┤
-                        │               ├─► documentos ────────┤
                         │               └─► respuesta_directa ─┤
                         └──────────────────► respuesta_directa ┤
                                                                ▼
@@ -12,15 +11,18 @@
   inyección con LLM Guard llega en la Fase 6).
 - **supervisor**: un modelo rápido clasifica la pregunta con salida
   estructurada (`Clasificacion`); si falla, se asume analítica.
-- **especialista**: ciclo de herramientas con el modelo principal. Cada
-  especialista recibe solo su subconjunto de herramientas, intersectado con
-  las que el rol tiene registradas (`ClienteERP.herramientas`). El límite de
-  pasos por turno corta el ciclo y fuerza una respuesta sin más herramientas.
-- **documentos**: búsqueda en documentos (Fase 5); por ahora se abstiene.
+- **especialista**: ciclo de herramientas con el modelo principal (analista,
+  documentos, navegación, operaciones o plan). Cada especialista recibe solo
+  su subconjunto de herramientas, intersectado con las que el rol tiene
+  registradas (`ClienteERP.herramientas`). El límite de pasos por turno corta
+  el ciclo y fuerza una respuesta sin más herramientas.
 - **respuesta_directa**: mensajes deterministas (fuera de tema, bloqueos,
   transacción sin permiso) sin gastar tokens.
-- **verificador**: compara las cifras con los resultados de herramientas
-  (Fase 5); aquí solo deja constancia de lo que habría que verificar.
+- **verificador**: revisa cifras y citas contra los resultados de las
+  herramientas del turno (backend/copilot/verifier.py). Si algo no tiene
+  respaldo, pide al especialista una sola reescritura; si tampoco la tiene,
+  se abstiene: marca las cifras no confirmadas, retira lo no respaldado y lo
+  dice. Emite `reemplazo` (si cambió el texto) y `verificacion`.
 - **guardrails_salida**: Presidio y bloqueo por alcance llegan en la Fase 6.
 
 Los eventos para la interfaz (tokens, herramientas, tablas...) se emiten con
@@ -39,11 +41,14 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.copilot import prompts
+from backend.config import get_settings
+from backend.copilot import prompts, verifier
 from backend.copilot.eventos import (
     EventoHerramienta,
+    EventoReemplazo,
     EventoRuta,
     EventoToken,
+    EventoVerificacion,
     TipoPregunta,
 )
 from backend.copilot.llm import EnrutadorLLM, Respuesta
@@ -89,6 +94,7 @@ ESPECIALISTAS: dict[str, Especialista] = {
             {"navegar_a", "buscar_cliente", "buscar_producto", "buscar_cedis", "buscar_proveedor"}
         ),
     ),
+    "documentos": Especialista("documentos", frozenset({"buscar_documentos"})),
     "operaciones": Especialista("operaciones", frozenset(TRANSACCIONES | LECTURA)),
     "plan": Especialista("plan", None, factor_pasos=1.7),
 }
@@ -106,9 +112,6 @@ RUTAS: dict[str, str] = {
 MENSAJES = {
     "fuera_de_tema": "Solo puedo ayudarte con información y operaciones del ERP: ventas, "
     "inventario, finanzas, producción y compras. ¿Qué necesitas consultar?",
-    "documentos": "La consulta de documentos (políticas, fichas técnicas y procedimientos) "
-    "todavía no está habilitada en esta versión, así que no puedo responder eso con "
-    "respaldo. Sí puedo consultar cifras y registros del ERP.",
     "sin_transacciones": "Tu rol no puede proponer transacciones en el ERP. Puedo ayudarte a "
     "consultar la información relacionada.",
     "mensaje_vacio": "No recibí ninguna pregunta. ¿Qué te gustaría consultar?",
@@ -142,6 +145,9 @@ class Estado(TypedDict, total=False):
     usos: list[dict[str, Any]]
     pasos: int
     verificacion: dict[str, Any]
+    # Conversación del especialista (para que el verificador pida una reescritura).
+    mensajes_especialista: list[dict[str, Any]]
+    herramientas_especialista: list[dict[str, Any]]
 
 
 @dataclass
@@ -332,6 +338,8 @@ def construir_grafo(deps: Dependencias):
             "resultados": resultados,
             "usos": usos,
             "pasos": pasos,
+            "mensajes_especialista": mensajes,
+            "herramientas_especialista": herramientas,
         }
 
     async def conversacion(estado: Estado) -> Estado:
@@ -355,24 +363,105 @@ def construir_grafo(deps: Dependencias):
             "pasos": 1,
         }
 
-    async def documentos(estado: Estado) -> Estado:
-        get_stream_writer()(EventoToken(texto=MENSAJES["documentos"]))
-        return {"respuesta": MENSAJES["documentos"], "pasos": 0}
-
     async def respuesta_directa(estado: Estado) -> Estado:
         texto = MENSAJES[estado.get("bloqueo") or "fuera_de_tema"]
         get_stream_writer()(EventoToken(texto=texto))
         return {"respuesta": texto, "pasos": 0}
 
     async def verificador(estado: Estado) -> Estado:
-        # Fase 5: extraer cifras de `respuesta` y compararlas con `resultados`.
-        return {
-            "verificacion": {
-                "estado": "pendiente",
-                "nota": "El verificador de cifras se habilita en la Fase 5.",
-                "resultados_de_respaldo": len(estado.get("resultados", [])),
-            }
-        }
+        escribir = get_stream_writer()
+        respuesta = estado.get("respuesta") or ""
+        esp = estado.get("especialista")
+        if not respuesta.strip() or esp == "respuesta_directa" or estado.get("bloqueo"):
+            v = EventoVerificacion(estado="no_aplica")
+            escribir(v)
+            return {"verificacion": v.model_dump(exclude={"tipo"})}
+
+        resultados = estado.get("resultados", [])
+        textos_usuario = [estado.get("mensaje", "")] + [
+            m["content"] for m in estado.get("historial", []) if isinstance(m.get("content"), str)
+        ]
+        exigir_citas = estado.get("pregunta") == "informativa"
+        usos = list(estado.get("usos", []))
+
+        async def revisar(texto: str) -> verifier.Informe:
+            inf, citadas = verifier.revisar(texto, resultados, textos_usuario, exigir_citas)
+            if citadas and get_settings().verificar_citas_nli:
+                try:
+                    r = await deps.llm.completar(
+                        "rapido",
+                        system=verifier.SISTEMA_REVISION_CITAS,
+                        messages=[
+                            {"role": "user", "content": verifier.prompt_revision_citas(citadas)}
+                        ],
+                        max_tokens=1500,
+                        esquema=verifier.VerificacionCitas.model_json_schema(),
+                    )
+                    usos.append(r.uso.model_dump())
+                    rev = verifier.VerificacionCitas.model_validate_json(_json_de(r.texto))
+                    ok = {x.indice for x in rev.resultados if x.respaldada}
+                    inf.no_respaldadas = [t for i, t, _ in citadas if i not in ok]
+                    inf.nli = "ok"
+                except Exception as e:  # noqa: BLE001 - la revisión estructural ya corrió
+                    log.warning("revisión de citas no disponible: %s", e)
+                    inf.nli = "no_disponible"
+            return inf
+
+        inf = await revisar(respuesta)
+        final, regenerada = respuesta, False
+        if inf.ok:
+            hubo = inf.cifras_revisadas or inf.citas_revisadas
+            estado_v = "verificada" if hubo else "sin_contenido"
+        else:
+            estado_v = "abstencion"
+            mensajes = estado.get("mensajes_especialista")
+            if esp in ESPECIALISTAS and mensajes:
+                regenerada = True
+                herramientas = estado.get("herramientas_especialista") or []
+                instruccion = (
+                    "Revisión automática de tu respuesta: "
+                    + "; ".join(inf.problemas())
+                    + ". Reescribe la respuesta completa usando solo cifras que aparezcan en "
+                    "los resultados de herramientas de este turno (o que se calculen "
+                    "directamente de ellas) y, si usaste documentos, terminando cada párrafo "
+                    "con la cita [CLAVE §n] de un fragmento recuperado. Si algo no tiene "
+                    "respaldo, dilo en lugar de afirmarlo. No menciones esta revisión."
+                )
+                try:
+                    r = await deps.llm.completar(
+                        "principal",
+                        system=deps.sistema(ESPECIALISTAS[esp].nombre),
+                        messages=[
+                            *mensajes,
+                            {"role": "assistant", "content": respuesta},
+                            {"role": "user", "content": instruccion},
+                        ],
+                        tools=herramientas or None,
+                        sin_herramientas=bool(herramientas),
+                    )
+                    usos.append(r.uso.model_dump())
+                    nuevo = r.texto.strip() if r.stop_reason != "refusal" else ""
+                except Exception as e:  # noqa: BLE001 - sin reescritura, se abstiene
+                    log.warning("no se pudo regenerar la respuesta: %s", e)
+                    nuevo = ""
+                if nuevo:
+                    inf_nuevo = await revisar(nuevo)
+                    final, inf = nuevo, inf_nuevo
+                    if inf_nuevo.ok:
+                        estado_v = "corregida"
+            if estado_v == "abstencion":
+                titulos = list(
+                    dict.fromkeys(
+                        f"{f['titulo']} ({f['documento']})"
+                        for f in verifier.fragmentos_del_turno(resultados).values()
+                    )
+                )
+                final = verifier.abstener(final, inf, titulos)
+        if final != respuesta:
+            escribir(EventoReemplazo(texto=final))
+        v = EventoVerificacion(estado=estado_v, regenerada=regenerada, **inf.resumen())
+        escribir(v)
+        return {"respuesta": final, "verificacion": v.model_dump(exclude={"tipo"}), "usos": usos}
 
     async def guardrails_salida(estado: Estado) -> Estado:
         return {}
@@ -390,7 +479,6 @@ def construir_grafo(deps: Dependencias):
         ("supervisor", supervisor),
         ("especialista", especialista),
         ("conversacion", conversacion),
-        ("documentos", documentos),
         ("respuesta_directa", respuesta_directa),
         ("verificador", verificador),
         ("guardrails_salida", guardrails_salida),
@@ -401,9 +489,9 @@ def construir_grafo(deps: Dependencias):
     g.add_conditional_edges(
         "supervisor",
         tras_supervisor,
-        ["especialista", "conversacion", "documentos", "respuesta_directa"],
+        ["especialista", "conversacion", "respuesta_directa"],
     )
-    for n in ("especialista", "conversacion", "documentos", "respuesta_directa"):
+    for n in ("especialista", "conversacion", "respuesta_directa"):
         g.add_edge(n, "verificador")
     g.add_edge("verificador", "guardrails_salida")
     g.add_edge("guardrails_salida", END)

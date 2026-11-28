@@ -826,10 +826,12 @@
             "fin": "#/components/schemas/EventoFin",
             "grafica": "#/components/schemas/EventoGrafica",
             "herramienta": "#/components/schemas/EventoHerramienta",
+            "reemplazo": "#/components/schemas/EventoReemplazo",
             "ruta": "#/components/schemas/EventoRuta",
             "tabla": "#/components/schemas/EventoTabla",
             "token": "#/components/schemas/EventoToken",
-            "transaccion": "#/components/schemas/EventoTransaccion"
+            "transaccion": "#/components/schemas/EventoTransaccion",
+            "verificacion": "#/components/schemas/EventoVerificacion"
           },
           "propertyName": "tipo"
         },
@@ -857,6 +859,12 @@
           },
           {
             "$ref": "#/components/schemas/EventoAclaracion"
+          },
+          {
+            "$ref": "#/components/schemas/EventoReemplazo"
+          },
+          {
+            "$ref": "#/components/schemas/EventoVerificacion"
           },
           {
             "$ref": "#/components/schemas/EventoError"
@@ -1165,6 +1173,26 @@
         "title": "EventoHerramienta",
         "type": "object"
       },
+      "EventoReemplazo": {
+        "properties": {
+          "tipo": {
+            "const": "reemplazo",
+            "default": "reemplazo",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "texto": {
+            "description": "Texto definitivo; sustituye lo transmitido con `token`.",
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "texto"
+        ],
+        "title": "EventoReemplazo",
+        "type": "object"
+      },
       "EventoRuta": {
         "properties": {
           "tipo": {
@@ -1362,6 +1390,76 @@
           "mensaje"
         ],
         "title": "EventoTransaccion",
+        "type": "object"
+      },
+      "EventoVerificacion": {
+        "properties": {
+          "tipo": {
+            "const": "verificacion",
+            "default": "verificacion",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "verificada",
+              "corregida",
+              "abstencion",
+              "sin_contenido",
+              "no_aplica"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "cifras_revisadas": {
+            "default": 0,
+            "title": "Cifras Revisadas",
+            "type": "integer"
+          },
+          "cifras_sin_respaldo": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cifras Sin Respaldo",
+            "type": "array"
+          },
+          "citas_revisadas": {
+            "default": 0,
+            "title": "Citas Revisadas",
+            "type": "integer"
+          },
+          "citas_invalidas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Citas Invalidas",
+            "type": "array"
+          },
+          "parrafos_sin_cita": {
+            "default": 0,
+            "title": "Parrafos Sin Cita",
+            "type": "integer"
+          },
+          "afirmaciones_sin_respaldo": {
+            "default": 0,
+            "title": "Afirmaciones Sin Respaldo",
+            "type": "integer"
+          },
+          "revision_citas": {
+            "default": "no_aplica",
+            "title": "Revision Citas",
+            "type": "string"
+          },
+          "regenerada": {
+            "default": false,
+            "title": "Regenerada",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "estado"
+        ],
+        "title": "EventoVerificacion",
         "type": "object"
       },
       "UsoTurno": {
