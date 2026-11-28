@@ -37,6 +37,7 @@ Todos los cálculos relativos ("este mes", vencimientos, días de cobertura) usa
 - **Precios:** de lista, en MXN por tonelada y en rangos de mercado, con deriva mensual. Cada tipo de cliente tiene su descuento, y el costo estándar varía por línea, con márgenes de entre 10 y 21 %.
 - **Inventario:** se simula día a día y solo se surte lo que hay en existencia, de modo que **existencias = entradas − salidas** y el saldo nunca es negativo (vista `erp.existencias`).
 - **Facturación y cobro:** cada embarque genera una factura. El pago sigue el comportamiento del cliente: puntual, tardío o crónico, a veces en dos exhibiciones (vista `erp.cartera`).
+- **Límite de crédito:** se calibra después de facturar, en unas 1.3 veces el saldo que se espera tener abierto (facturación mensual de los últimos 12 meses × (plazo/30 + 1)). Así solo rebasan su límite los clientes con atrasos (alrededor del 9 %), y Constructora Norte conserva su límite original, ya excedido.
 - **Producción:** las órdenes se planean según la demanda, y los paros restan producción real.
 - **Datos personales:** los contactos usan correos en `*.example.com` (dominio reservado) y teléfonos inventados.
 
