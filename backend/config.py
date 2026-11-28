@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     # Máximo de llamadas al modelo por turno (límite de pasos del orquestador).
     max_pasos_turno: int = 6
 
+    # --- Documentos (RAG) y verificador ---
+    # Embeddings con que `make ingest` carga los documentos: e5 | hash.
+    rag_embebedor: str = "e5"
+    # Cross-encoder que reordena candidatos: mmarco | ninguno.
+    rag_reranker: str = "mmarco"
+    # Puntaje mínimo del reranker (logit) para conservar un fragmento.
+    rag_umbral_reranker: float = -3.0
+    # Revisar con el modelo rápido que cada afirmación citada esté en su fragmento.
+    verificar_citas_nli: bool = True
+
     # --- API ---
     # Orígenes permitidos para el front (separados por coma).
     cors_origenes: str = "http://localhost:5173"

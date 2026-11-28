@@ -21,11 +21,13 @@ git config core.hooksPath .githooks
 make setup
 make db
 make seed      # datos sintéticos con semilla fija + validaciones
+make ingest    # documentos del RAG (descarga e5 y el reranker la 1a vez, ~1.5 GB)
 make test
 ```
 
 Detalle del conjunto de datos y de las anomalías sembradas para la demo: [`data/README.md`](data/README.md).
 Capa semántica, niveles de acceso y RLS: [`backend/semantic/README.md`](backend/semantic/README.md).
+Documentos, recuperación híbrida y verificador: [`backend/rag/README.md`](backend/rag/README.md).
 
 ## Hooks de git
 

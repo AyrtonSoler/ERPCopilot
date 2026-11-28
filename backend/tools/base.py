@@ -48,6 +48,8 @@ class Herramienta:
     entidad: bool  # consulta registros concretos (cliente, pedido...)
     fn: Callable[..., Any]
     descripcion: str
+    # Servidor MCP que la publica: "erp" (datos del ERP) o "documentos" (RAG).
+    servidor: str = "erp"
 
     @property
     def meta(self) -> dict[str, Any]:
@@ -68,13 +70,16 @@ def herramienta(
     area: str | None,
     tipo: TipoHerramienta = TipoHerramienta.LECTURA,
     entidad: bool = False,
+    servidor: str = "erp",
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorador que registra una herramienta. La docstring es su descripción."""
 
     def registrar(fn: Callable[..., Any]) -> Callable[..., Any]:
         if nombre in REGISTRO:
             raise ValueError(f"herramienta duplicada: {nombre}")
-        REGISTRO[nombre] = Herramienta(nombre, area, tipo, entidad, fn, (fn.__doc__ or "").strip())
+        REGISTRO[nombre] = Herramienta(
+            nombre, area, tipo, entidad, fn, (fn.__doc__ or "").strip(), servidor
+        )
         return fn
 
     return registrar
@@ -161,6 +166,7 @@ def cargar_herramientas() -> dict[str, Herramienta]:
     from backend.packs.produccion import tools as _p  # noqa: F401
     from backend.packs.ventas import tools as _v  # noqa: F401
     from backend.packs.ventas import transaction as _vt  # noqa: F401
+    from backend.rag import tools as _rag  # noqa: F401
     from backend.tools import genericas as _g  # noqa: F401
 
     return REGISTRO

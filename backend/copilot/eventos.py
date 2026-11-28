@@ -4,10 +4,13 @@
 y una línea `data: <json>` por evento. El orden típico es:
 
     ruta → (herramienta inicio/fin, tabla, grafica, enlace, transaccion, aclaracion)* →
-    token* → fin
+    token* → [reemplazo] → verificacion → fin
 
-`token` puede intercalarse con los eventos de herramienta. `error` puede llegar
-en cualquier momento y siempre va seguido de `fin`.
+`token` puede intercalarse con los eventos de herramienta. El texto de los
+`token` es **provisional** hasta que llega `verificacion`: si el verificador
+corrige o se abstiene, antes llega `reemplazo` con el texto definitivo, que
+sustituye todo lo transmitido. `error` puede llegar en cualquier momento y
+siempre va seguido de `fin`.
 """
 
 from __future__ import annotations
@@ -105,6 +108,33 @@ class EventoAclaracion(BaseModel):
     candidatos: list[str]
 
 
+EstadoVerificacion = Literal[
+    "verificada",  # todas las cifras y citas tienen respaldo
+    "corregida",  # la primera versión no lo tenía; la regenerada sí
+    "abstencion",  # tampoco la regenerada: se marcó o retiró lo no confirmado
+    "sin_contenido",  # no hay cifras ni citas que revisar
+    "no_aplica",  # respuesta fija del sistema (bloqueos, fuera de tema)
+]
+
+
+class EventoReemplazo(BaseModel):
+    tipo: Literal["reemplazo"] = "reemplazo"
+    texto: str = Field(description="Texto definitivo; sustituye lo transmitido con `token`.")
+
+
+class EventoVerificacion(BaseModel):
+    tipo: Literal["verificacion"] = "verificacion"
+    estado: EstadoVerificacion
+    cifras_revisadas: int = 0
+    cifras_sin_respaldo: list[str] = Field(default_factory=list)
+    citas_revisadas: int = 0
+    citas_invalidas: list[str] = Field(default_factory=list)
+    parrafos_sin_cita: int = 0
+    afirmaciones_sin_respaldo: int = 0
+    revision_citas: str = "no_aplica"
+    regenerada: bool = False
+
+
 class EventoError(BaseModel):
     tipo: Literal["error"] = "error"
     mensaje: str
@@ -141,6 +171,8 @@ Evento = Annotated[
     | EventoEnlace
     | EventoTransaccion
     | EventoAclaracion
+    | EventoReemplazo
+    | EventoVerificacion
     | EventoError
     | EventoFin,
     Field(discriminator="tipo"),
