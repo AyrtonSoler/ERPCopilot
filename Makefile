@@ -1,5 +1,5 @@
 # Comandos del proyecto. Requiere uv (https://docs.astral.sh/uv/) y Docker.
-.PHONY: setup db seed validate test lint fmt
+.PHONY: setup db seed validate test lint fmt api chat openapi
 
 setup:          ## Instala dependencias de Python
 	uv sync
@@ -23,3 +23,12 @@ lint:           ## Revisa estilo
 fmt:            ## Formatea el código
 	uv run ruff format .
 	uv run ruff check --fix .
+
+api:            ## Levanta la API (FastAPI) en http://localhost:8000
+	uv run uvicorn backend.app.main:app --reload --port 8000
+
+chat:           ## Chat en la terminal: make chat USUARIO=vendedor
+	uv run python -m backend.copilot.cli --usuario $(or $(USUARIO),cfo)
+
+openapi:        ## Exporta el contrato de la API a docs/openapi.json
+	uv run python -m backend.app.openapi

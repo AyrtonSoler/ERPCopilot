@@ -19,6 +19,21 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-inseguro-cambia-esto-en-produccion-32b"
     # Vigencia del contexto firmado de cada llamada a herramienta (segundos).
     contexto_ttl_s: int = 120
+    # Vigencia de la sesión de la app (token que recibe el front al iniciar sesión).
+    sesion_ttl_s: int = 8 * 3600
+
+    # --- LLM ---
+    # Perfil de config/models.yaml: cloud | local | hybrid.
+    llm_profile: str = "cloud"
+    # Si se define en .env se pasa al SDK; si no, el SDK usa su propia resolución
+    # de credenciales (variable de entorno o perfil de `ant auth login`).
+    anthropic_api_key: str | None = None
+    # Máximo de llamadas al modelo por turno (límite de pasos del orquestador).
+    max_pasos_turno: int = 6
+
+    # --- API ---
+    # Orígenes permitidos para el front (separados por coma).
+    cors_origenes: str = "http://localhost:5173"
 
 
 @lru_cache

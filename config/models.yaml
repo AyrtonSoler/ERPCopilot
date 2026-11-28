@@ -1,0 +1,70 @@
+# Perfiles de modelo del copiloto. Se elige con LLM_PROFILE=cloud|local|hybrid.
+#
+# Cada perfil asigna a cada "uso" una cadena de destinos en orden de
+# preferencia: si un destino falla (o su circuito está abierto) se pasa al
+# siguiente. Usos:
+#   principal: especialistas que llaman herramientas y redactan la respuesta.
+#   rapido:    supervisor que clasifica la pregunta (salida corta).
+
+destinos:
+  sonnet:
+    proveedor: anthropic
+    modelo: claude-sonnet-5-5
+    esfuerzo: medium          # output_config.effort (Sonnet 5.5: default high)
+    timeout_s: 90
+    max_reintentos: 2         # reintentos del SDK: backoff exponencial con jitter
+    max_tokens: 16000
+    # Si los clasificadores de seguridad declinan, la API reintenta del lado del
+    # servidor con el modelo que Anthropic recomienda para esa categoría.
+    fallbacks_rechazo: default
+    flujo_ansioso_herramientas: true   # eager_input_streaming
+    salida_estructurada: true
+  haiku:
+    proveedor: anthropic
+    modelo: claude-haiku-5-5
+    esfuerzo: low
+    timeout_s: 45
+    max_reintentos: 2
+    max_tokens: 8000
+    flujo_ansioso_herramientas: true
+    salida_estructurada: true
+  local:
+    # Ollama (>= 0.14) y vLLM exponen la API de Messages de Anthropic; el mismo
+    # SDK sirve apuntando base_url al servidor local.
+    proveedor: local
+    modelo: qwen3:14b
+    base_url_env: OLLAMA_BASE_URL
+    api_key: local
+    timeout_s: 120
+    max_reintentos: 1
+    max_tokens: 8000
+    flujo_ansioso_herramientas: false
+    salida_estructurada: false
+
+perfiles:
+  cloud:
+    principal: [sonnet, haiku]
+    rapido: [haiku, sonnet]
+  local:
+    principal: [local]
+    rapido: [local]
+  hybrid:
+    # Clasificación barata en local; respuesta con herramientas en la nube y,
+    # si la nube no responde, en local.
+    principal: [sonnet, local]
+    rapido: [local, haiku]
+
+# Circuit breaker por destino (ver backend/copilot/llm.py).
+circuito:
+  umbral_fallos: 3        # fallos transitorios dentro de la ventana para abrir
+  ventana_s: 60
+  enfriamiento_s: 30      # tiempo abierto antes de dejar pasar una prueba
+
+# USD por millón de tokens (lista pública de Anthropic, nov-2026). La escritura
+# en caché cuesta 1.25x la entrada y la lectura ~0.1x.
+precios:
+  claude-sonnet-5-5: {entrada: 2.00, salida: 10.00, cache_escritura: 2.50, cache_lectura: 0.10}
+  claude-haiku-5-5: {entrada: 0.10, salida: 0.50, cache_escritura: 0.125, cache_lectura: 0.01}
+  # Modelo de respaldo de los fallbacks por rechazo (si llega a contestar él).
+  claude-opus-4-8: {entrada: 5.00, salida: 25.00, cache_escritura: 6.25, cache_lectura: 0.50}
+  claude-sonnet-5: {entrada: 2.00, salida: 10.00, cache_escritura: 2.50, cache_lectura: 0.20}
