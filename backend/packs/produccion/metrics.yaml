@@ -1,0 +1,30 @@
+metricas:
+  toneladas_plan:
+    nombre: Toneladas planeadas
+    descripcion: Plan de producción de las órdenes ya iniciadas.
+    hecho: produccion
+    expr: sum(op.toneladas_plan)
+    unidad: t
+  toneladas_producidas:
+    nombre: Toneladas producidas
+    descripcion: Producción real reportada.
+    hecho: produccion
+    expr: coalesce(sum(op.toneladas_real), 0)
+    unidad: t
+  cumplimiento_plan:
+    nombre: Cumplimiento del plan
+    descripcion: Toneladas producidas entre toneladas planeadas.
+    formula: "{toneladas_producidas} / nullif({toneladas_plan}, 0)"
+    unidad: fraccion
+  horas_paro:
+    nombre: Horas de paro
+    descripcion: Horas de paro (programado y no programado).
+    hecho: paros
+    expr: sum(pa.horas)
+    unidad: horas
+  numero_paros:
+    nombre: Número de paros
+    descripcion: Eventos de paro registrados.
+    hecho: paros
+    expr: count(*)
+    unidad: conteo

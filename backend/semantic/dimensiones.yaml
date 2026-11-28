@@ -1,0 +1,138 @@
+# Dimensiones canónicas. Una dimensión aplica a un hecho si el hecho declara la
+# llave que la dimensión `requiere` (o tiene fecha, para las de tiempo).
+#
+#   nivel: agregado | entidad. Las de entidad identifican un registro concreto
+#          (cliente, pedido, factura, proveedor): el nivel A no puede usarlas
+#          ni como desglose ni como filtro.
+#   join:  unión adicional; {llave} se sustituye por la expresión del hecho
+#   etiqueta: valor que se muestra y con el que se filtra
+#   clave: código alterno con el que también se puede filtrar
+#
+# No existe dimensión "vendedor" a propósito: el sistema no produce rankings
+# ni evaluaciones de personas (RH fuera del alcance; ver documento de diseño).
+
+dia: {nombre: Día, tiempo: dia}
+semana: {nombre: Semana, tiempo: semana}
+mes: {nombre: Mes, tiempo: mes}
+trimestre: {nombre: Trimestre, tiempo: trimestre}
+anio: {nombre: Año, tiempo: anio}
+
+cliente:
+  nombre: Cliente
+  nivel: entidad
+  requiere: cliente_id
+  join: JOIN erp.clientes d_cliente ON d_cliente.id = {cliente_id}
+  etiqueta: d_cliente.razon_social
+  clave: d_cliente.clave
+
+tipo_cliente:
+  nombre: Tipo de cliente
+  requiere: tipo_cliente
+  etiqueta: "{tipo_cliente}"
+
+estado:
+  nombre: Estado (entidad federativa)
+  requiere: estado_cliente
+  etiqueta: "{estado_cliente}"
+
+pedido:
+  nombre: Pedido
+  nivel: entidad
+  requiere: pedido_id
+  join: JOIN erp.pedidos d_pedido ON d_pedido.id = {pedido_id}
+  etiqueta: d_pedido.folio
+
+estatus_pedido:
+  nombre: Estatus del pedido
+  requiere: estatus_pedido
+  etiqueta: "{estatus_pedido}"
+
+factura:
+  nombre: Factura
+  nivel: entidad
+  requiere: factura_id
+  join: JOIN erp.facturas d_factura ON d_factura.id = {factura_id}
+  etiqueta: d_factura.folio
+
+antiguedad:
+  nombre: Antigüedad de saldo
+  requiere: antiguedad
+  etiqueta: "{antiguedad}"
+
+metodo_pago:
+  nombre: Método de pago
+  requiere: metodo_pago
+  etiqueta: "{metodo_pago}"
+
+producto:
+  nombre: Producto
+  requiere: producto_id
+  join: JOIN erp.productos d_producto ON d_producto.id = {producto_id}
+  etiqueta: d_producto.nombre
+  clave: d_producto.sku
+
+linea:
+  nombre: Línea de producto
+  requiere: linea_id
+  join: JOIN erp.lineas_producto d_linea ON d_linea.id = {linea_id}
+  etiqueta: d_linea.nombre
+  clave: d_linea.clave
+
+cedis:
+  nombre: CEDIS
+  requiere: cedis_id
+  join: JOIN erp.cedis d_cedis ON d_cedis.id = {cedis_id}
+  etiqueta: d_cedis.nombre
+  clave: d_cedis.clave
+
+tipo_movimiento:
+  nombre: Tipo de movimiento
+  requiere: tipo_movimiento
+  etiqueta: "{tipo_movimiento}"
+
+planta:
+  nombre: Planta
+  requiere: planta_id
+  join: JOIN erp.plantas d_planta ON d_planta.id = {planta_id}
+  etiqueta: d_planta.nombre
+  clave: d_planta.clave
+
+linea_produccion:
+  nombre: Línea de producción
+  requiere: linea_produccion_id
+  join: JOIN erp.lineas_produccion d_lprod ON d_lprod.id = {linea_produccion_id}
+  etiqueta: d_lprod.nombre
+  clave: d_lprod.clave
+
+tipo_paro:
+  nombre: Tipo de paro
+  requiere: tipo_paro
+  etiqueta: "{tipo_paro}"
+
+causa_paro:
+  nombre: Causa del paro
+  requiere: causa_paro
+  etiqueta: "{causa_paro}"
+
+proveedor:
+  nombre: Proveedor
+  nivel: entidad
+  requiere: proveedor_id
+  join: JOIN erp.proveedores d_proveedor ON d_proveedor.id = {proveedor_id}
+  etiqueta: d_proveedor.razon_social
+  clave: d_proveedor.clave
+
+categoria_compra:
+  nombre: Categoría de compra
+  requiere: categoria_compra
+  etiqueta: "{categoria_compra}"
+
+estatus_oc:
+  nombre: Estatus de la orden de compra
+  requiere: estatus_oc
+  etiqueta: "{estatus_oc}"
+
+unidad:
+  nombre: Unidad de medida
+  requiere: unidad
+  etiqueta: "{unidad}"

@@ -20,7 +20,9 @@ import psycopg
 from backend.config import get_settings
 from data.generator.generate import GenConfig, Tabla, generar
 
-SCHEMA_SQL = Path(__file__).resolve().parents[2] / "backend" / "db" / "schema.sql"
+DB_DIR = Path(__file__).resolve().parents[2] / "backend" / "db"
+SCHEMA_SQL = DB_DIR / "schema.sql"
+RLS_SQL = DB_DIR / "rls.sql"
 
 # Orden de carga que respeta las llaves foráneas.
 ORDEN_CARGA = (
@@ -62,7 +64,7 @@ def _preparar(nombre: str, tabla: Tabla) -> list[tuple]:
 
 
 def cargar(conn: psycopg.Connection, tablas: dict[str, Tabla]) -> dict[str, int]:
-    """Aplica el esquema y carga todas las tablas con COPY. Devuelve conteos."""
+    """Aplica el esquema, carga las tablas con COPY y activa RLS. Devuelve conteos."""
     conteos = {}
     with conn.cursor() as cur:
         cur.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
@@ -79,6 +81,8 @@ def cargar(conn: psycopg.Connection, tablas: dict[str, Tabla]) -> dict[str, int]
                     f"SELECT setval(pg_get_serial_sequence('erp.{nombre}', 'id'), "
                     f"(SELECT coalesce(max(id), 1) FROM erp.{nombre}))"
                 )
+        # Rol de la aplicación y seguridad a nivel de fila (segunda defensa).
+        cur.execute(RLS_SQL.read_text(encoding="utf-8"))
         cur.execute("ANALYZE")
     conn.commit()
     return conteos
