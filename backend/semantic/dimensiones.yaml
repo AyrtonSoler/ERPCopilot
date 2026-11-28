@@ -71,6 +71,14 @@ producto:
   etiqueta: d_producto.nombre
   clave: d_producto.sku
 
+# Familia comercial: primera palabra del nombre (Varilla, Alambrón, Lámina, Malla,
+# Clavo...). Es como se habla del producto ("toneladas de varilla").
+familia:
+  nombre: Familia de producto
+  requiere: producto_id
+  join: JOIN erp.productos d_familia ON d_familia.id = {producto_id}
+  etiqueta: split_part(d_familia.nombre, ' ', 1)
+
 linea:
   nombre: Línea de producto
   requiere: linea_id

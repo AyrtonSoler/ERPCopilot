@@ -26,7 +26,13 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 
 from backend.auth.tokens import ContextoInvalido, verificar_contexto
 from backend.db.sesion import conectar_app
-from backend.policy.access import Politicas, Usuario, cargar_politicas, cargar_usuario
+from backend.policy.access import (
+    PermisoDenegado,
+    Politicas,
+    Usuario,
+    cargar_politicas,
+    cargar_usuario,
+)
 from backend.tools.base import Contexto, Herramienta, cargar_herramientas
 from backend.tools.ejecucion import ResultadoHerramienta, invocar
 
@@ -48,7 +54,7 @@ def _usuario_de(conn: psycopg.Connection, token: str | None, pol: Politicas) -> 
         usuario = cargar_usuario(conn, claims["sub"])  # LookupError si no existe o inactivo
     if usuario.id != claims["uid"] or usuario.rol != claims["rol"]:
         raise ContextoInvalido("El contexto no corresponde a un usuario vigente.")
-    pol.rol(usuario)  # rol fuera de la matriz -> KeyError (LookupError) -> rechazo
+    pol.rol(usuario)  # rol fuera de la matriz -> PermisoDenegado -> rechazo
     return usuario
 
 
@@ -71,7 +77,7 @@ def _ejecutar(
         with conectar() as conn:
             try:
                 usuario = _usuario_de(conn, token, pol)
-            except (ContextoInvalido, LookupError) as e:
+            except (ContextoInvalido, LookupError, PermisoDenegado) as e:
                 log.warning("contexto rechazado en %s: %s", h.nombre, e)
                 return ResultadoHerramienta(
                     ok=False,

@@ -1,0 +1,147 @@
+"""Eventos que el orquestador emite durante un turno (contrato con el front).
+
+`POST /chat` los transmite como Server-Sent Events: una línea `event: <tipo>`
+y una línea `data: <json>` por evento. El orden típico es:
+
+    ruta → (herramienta inicio/fin, tabla, grafica, enlace, transaccion, aclaracion)* →
+    token* → fin
+
+`token` puede intercalarse con los eventos de herramienta. `error` puede llegar
+en cualquier momento y siempre va seguido de `fin`.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, Field
+
+TipoPregunta = Literal[
+    "informativa",  # políticas, fichas técnicas, procedimientos (documentos)
+    "analitica",  # cifras y comparaciones (capa semántica)
+    "navegacional",  # "llévame a / muéstrame la pantalla de..."
+    "transaccional",  # crear pedido, registrar pago, transferir inventario
+    "plan",  # varios pasos encadenados (consultar → decidir → proponer)
+    "conversacional",  # saludo, agradecimiento, aclaración sobre la respuesta previa
+    "fuera_de_tema",  # nada que ver con el ERP
+]
+
+
+class EventoRuta(BaseModel):
+    tipo: Literal["ruta"] = "ruta"
+    pregunta: TipoPregunta
+    especialista: str
+    razon: str = ""
+
+
+class EventoToken(BaseModel):
+    tipo: Literal["token"] = "token"
+    texto: str
+
+
+class EventoHerramienta(BaseModel):
+    tipo: Literal["herramienta"] = "herramienta"
+    fase: Literal["inicio", "fin"]
+    id: str
+    nombre: str
+    argumentos: dict[str, Any] | None = None
+    ok: bool | None = None
+    codigo: str | None = None
+    mensaje: str | None = None
+
+
+class ColumnaTabla(BaseModel):
+    nombre: str
+    etiqueta: str
+    tipo: Literal["dimension", "metrica"]
+    unidad: str | None = None
+
+
+class EventoTabla(BaseModel):
+    tipo: Literal["tabla"] = "tabla"
+    id: str = Field(description="Id de la llamada a herramienta que la produjo.")
+    titulo: str
+    columnas: list[ColumnaTabla]
+    filas: list[dict[str, Any]]
+    periodo: str
+    fecha_corte: str
+    alcance_aplicado: str | None = None
+    advertencias: list[str] = Field(default_factory=list)
+    truncado: bool = False
+    sql: str = Field(description="Para el botón 'ver consulta'.")
+    parametros: list[Any] = Field(default_factory=list)
+
+
+class EventoGrafica(BaseModel):
+    tipo: Literal["grafica"] = "grafica"
+    id: str
+    opcion: dict[str, Any] = Field(description="Objeto `option` de ECharts, listo para setOption.")
+
+
+class EventoEnlace(BaseModel):
+    tipo: Literal["enlace"] = "enlace"
+    titulo: str
+    pantalla: str = Field(description="Clave para GET /erp/{pantalla}.")
+    filtros: dict[str, str] = Field(default_factory=dict)
+    ruta: str = Field(
+        description="Ruta del front con filtros, p. ej. /ventas/pedidos?cliente=C0001"
+    )
+
+
+class EventoTransaccion(BaseModel):
+    tipo: Literal["transaccion"] = "transaccion"
+    id: str = Field(description="Id en erp.transacciones_pendientes.")
+    tipo_transaccion: str
+    resumen: str
+    detalle: dict[str, Any]
+    validaciones: list[dict[str, Any]]
+    ejecutable: bool
+    mensaje: str
+
+
+class EventoAclaracion(BaseModel):
+    tipo: Literal["aclaracion"] = "aclaracion"
+    mensaje: str
+    candidatos: list[str]
+
+
+class EventoError(BaseModel):
+    tipo: Literal["error"] = "error"
+    mensaje: str
+
+
+class UsoTurno(BaseModel):
+    llamadas_llm: int = 0
+    tokens_entrada: int = 0
+    tokens_salida: int = 0
+    tokens_cache_lectura: int = 0
+    tokens_cache_escritura: int = 0
+    costo_usd: float = 0.0
+    modelos: list[str] = Field(default_factory=list)
+
+
+class EventoFin(BaseModel):
+    tipo: Literal["fin"] = "fin"
+    conversacion_id: str
+    respuesta: str
+    pregunta: TipoPregunta | None = None
+    pasos: int = 0
+    latencia_ms: int = 0
+    uso: UsoTurno = Field(default_factory=UsoTurno)
+    verificacion: dict[str, Any] = Field(default_factory=dict)
+    datos_sinteticos: bool = True
+
+
+Evento = Annotated[
+    EventoRuta
+    | EventoToken
+    | EventoHerramienta
+    | EventoTabla
+    | EventoGrafica
+    | EventoEnlace
+    | EventoTransaccion
+    | EventoAclaracion
+    | EventoError
+    | EventoFin,
+    Field(discriminator="tipo"),
+]
