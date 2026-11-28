@@ -32,6 +32,7 @@ from backend.policy.access import (
     Usuario,
     cargar_politicas,
 )
+from backend.policy.alcance import condicion_alcance
 from backend.policy.sensitivity import Sensibilidad
 from backend.semantic.catalog import (
     FORMATO_TIEMPO,
@@ -220,30 +221,6 @@ def _verificar_permisos(
     return niveles
 
 
-def _condicion_alcance(
-    hecho: Hecho, usuario: Usuario, pol: Politicas
-) -> tuple[str, list[Any], str]:
-    """Filtro de alcance para un hecho consultado con nivel P (falla cerrada)."""
-    a = usuario.alcance or {}
-    rechazo = PermisoDenegado(
-        CodigoRechazo.SIN_ALCANCE,
-        f"No puedo limitar esta consulta a tu alcance ({pol.rol(usuario).nombre}), "
-        "así que no puedo responderla.",
-        f"rol={usuario.rol} hecho={hecho.nombre} alcance={a}",
-    )
-    if "vendedor_id" in a and "vendedor_id" in hecho.alcance:
-        return f"{hecho.alcance['vendedor_id']} = %s", [int(a["vendedor_id"])], "tu cartera"
-    if "cedis" in a and "cedis" in hecho.alcance:
-        cedis = [str(c) for c in a["cedis"]]
-        cond = f"{hecho.alcance['cedis']} IN (SELECT id FROM erp.cedis WHERE clave = ANY(%s))"
-        return cond, [cedis], "CEDIS " + ", ".join(cedis)
-    if "plantas" in a and "plantas" in hecho.alcance:
-        plantas = [str(p) for p in a["plantas"]]
-        cond = f"{hecho.alcance['plantas']} IN (SELECT id FROM erp.plantas WHERE clave = ANY(%s))"
-        return cond, [plantas], "planta " + ", ".join(plantas)
-    raise rechazo
-
-
 # --------------------------------------------------------------------------- #
 # Compilación
 # --------------------------------------------------------------------------- #
@@ -344,7 +321,7 @@ def compilar(
             params_cte += params_f
         # 5. Alcance: si alguna métrica del hecho viene de un área con nivel P.
         if any(niveles.get(b.area) is Nivel.ALCANCE for b in bases):
-            cond, params_a, texto = _condicion_alcance(hecho, usuario, pol)
+            cond, params_a, texto = condicion_alcance(hecho.alcance, usuario, pol, hecho.nombre)
             condiciones.append(cond)
             params_cte += params_a
             alcances.add(texto)
