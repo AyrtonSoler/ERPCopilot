@@ -7,7 +7,12 @@ está disponible (``make db``), se omiten.
 
 from __future__ import annotations
 
+import os
+
 import pytest
+
+# Las pruebas no descargan modelos: documentos con embeddings `hash` y sin reranker.
+os.environ.setdefault("RAG_RERANKER", "ninguno")
 
 from backend.config import get_settings
 from backend.policy.access import Usuario
@@ -36,8 +41,13 @@ def conn_admin():
         ).fetchone()
         if not existe:
             admin.execute(f"CREATE DATABASE {BASE_PRUEBA}")
+    from backend.rag.embeddings import EmbebedorHash
+    from backend.rag.ingest import cargar_documentos
+
     with psycopg.connect(_url_prueba(url)) as c:
         cargar(c, generar())
+        cargar_documentos(c, EmbebedorHash())
+        c.commit()
         yield c
 
 

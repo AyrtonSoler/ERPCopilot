@@ -4,9 +4,9 @@
 de eventos (backend/copilot/eventos.py). Lo consumen la API (SSE) y la CLI.
 
 Por turno:
-1. abre una sesión MCP con el servidor del ERP y un `ClienteERP` para el
-   usuario: la identidad viaja firmada y el LLM solo ve las herramientas de su
-   rol;
+1. abre sesiones MCP con los servidores del ERP y de documentos y un
+   `ClienteERP` para el usuario: la identidad viaja firmada y el LLM solo ve
+   las herramientas de su rol;
 2. corre el grafo (backend/copilot/graph.py) y reenvía sus eventos;
 3. guarda el turno en el historial de la conversación (solo texto) y en la
    bitácora de auditoría, con tokens, costo y latencia.
@@ -34,6 +34,7 @@ from backend.copilot.graph import Dependencias, construir_grafo
 from backend.copilot.llm import EnrutadorLLM, LLMNoDisponible
 from backend.db.sesion import conectar_app
 from backend.mcp_servers.cliente import ClienteERP
+from backend.mcp_servers.docs_server import crear_servidor_documentos
 from backend.mcp_servers.erp_server import crear_servidor
 from backend.policy.access import Politicas, Usuario, cargar_politicas
 from backend.semantic.descubrimiento import catalogo_para
@@ -97,6 +98,7 @@ class Copiloto:
         self,
         llm: EnrutadorLLM | None = None,
         servidor: MCPServer | None = None,
+        servidor_documentos: MCPServer | None = None,
         conectar: Callable[[], psycopg.Connection] = conectar_app,
         politicas: Politicas | None = None,
         max_pasos: int | None = None,
@@ -106,6 +108,7 @@ class Copiloto:
         self.llm = llm or EnrutadorLLM()
         self.conectar = conectar
         self.servidor = servidor or crear_servidor(conectar)
+        self.servidor_documentos = servidor_documentos or crear_servidor_documentos(conectar)
         self.politicas = politicas or cargar_politicas()
         self.max_pasos = max_pasos or get_settings().max_pasos_turno
         self.conversaciones: dict[str, Conversacion] = {}
@@ -157,10 +160,13 @@ class Copiloto:
             nonlocal final, error
             try:
                 sistema = await anyio.to_thread.run_sync(self._sistemas, usuario)
-                async with Client(self.servidor) as cliente:
+                async with (
+                    Client(self.servidor) as cliente_erp,
+                    Client(self.servidor_documentos) as cliente_docs,
+                ):
                     deps = Dependencias(
                         llm=self.llm,
-                        erp=ClienteERP(cliente, usuario, self.politicas),
+                        erp=ClienteERP([cliente_erp, cliente_docs], usuario, self.politicas),
                         sistema=sistema,
                         max_pasos=self.max_pasos,
                     )

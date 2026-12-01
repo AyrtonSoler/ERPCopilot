@@ -61,7 +61,8 @@ def test_esquemas_sin_identidad_y_con_meta(servidor):
             return (await c.list_tools()).tools
 
     tools = correr(prueba)
-    assert {t.name for t in tools} == set(cargar_herramientas())
+    del_erp = {n for n, h in cargar_herramientas().items() if h.servidor == "erp"}
+    assert {t.name for t in tools} == del_erp and "buscar_documentos" not in del_erp
     for t in tools:
         props = set(t.input_schema.get("properties", {}))
         assert not props & {"usuario", "rol", "usuario_id", "contexto", "token", "ctx", "mcp_ctx"}
@@ -75,7 +76,8 @@ def test_host_registra_solo_lo_permitido(servidor, rol):
         async with Client(servidor) as c:
             return {t.name for t in await ClienteERP(c, USUARIOS[rol]).herramientas()}
 
-    assert correr(prueba) == {h.nombre for h in herramientas_para(USUARIOS[rol])}
+    esperadas = {h.nombre for h in herramientas_para(USUARIOS[rol]) if h.servidor == "erp"}
+    assert correr(prueba) == esperadas
 
 
 @pytest.mark.parametrize(
