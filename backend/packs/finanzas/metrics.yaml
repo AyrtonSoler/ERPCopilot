@@ -1,0 +1,93 @@
+metricas:
+  costo_ventas:
+    nombre: Costo de ventas
+    descripcion: Costo estándar de lo vendido (toneladas x costo por tonelada).
+    hecho: ventas
+    expr: sum(pl.toneladas * pl.costo_t)
+    unidad: MXN
+    sensibilidad: confidencial
+  margen_bruto:
+    nombre: Margen bruto
+    descripcion: Ventas netas menos costo de ventas.
+    hecho: ventas
+    expr: sum(pl.toneladas * (pl.precio_t - pl.costo_t))
+    unidad: MXN
+    sensibilidad: confidencial
+  margen_pct:
+    nombre: Margen bruto (%)
+    descripcion: Margen bruto entre ventas netas.
+    formula: "{margen_bruto} / nullif({ventas_netas}, 0)"
+    unidad: fraccion
+    sensibilidad: confidencial
+  facturacion:
+    nombre: Facturación
+    descripcion: Subtotal facturado antes de IVA, por fecha de factura.
+    hecho: facturas
+    expr: sum(f.subtotal)
+    unidad: MXN
+  cobranza:
+    nombre: Cobranza
+    descripcion: Pagos recibidos, por fecha de pago.
+    hecho: pagos
+    expr: sum(pg.monto)
+    unidad: MXN
+  cartera_total:
+    nombre: Cartera total
+    descripcion: Saldo por cobrar (con IVA) a la fecha de corte.
+    hecho: cartera
+    expr: coalesce(sum(ca.saldo) FILTER (WHERE ca.saldo > 0.005), 0)
+    unidad: MXN
+  cartera_vencida:
+    nombre: Cartera vencida
+    descripcion: Saldo por cobrar con fecha de vencimiento anterior a la fecha de corte.
+    hecho: cartera
+    expr: coalesce(sum(ca.saldo) FILTER (WHERE ca.vencida), 0)
+    unidad: MXN
+  facturas_vencidas:
+    nombre: Facturas vencidas
+    descripcion: Facturas con saldo y vencidas a la fecha de corte.
+    hecho: cartera
+    expr: count(*) FILTER (WHERE ca.vencida)
+    unidad: conteo
+  pct_cartera_vencida:
+    nombre: Cartera vencida (%)
+    descripcion: Cartera vencida entre cartera total.
+    formula: "{cartera_vencida} / nullif({cartera_total}, 0)"
+    unidad: fraccion
+  dias_cartera:
+    nombre: Antigüedad promedio de la cartera
+    descripcion: Días promedio desde la emisión de las facturas con saldo, ponderados por saldo.
+    hecho: cartera
+    expr: >-
+      sum(ca.saldo * (erp.fecha_corte() - ca.fecha)) FILTER (WHERE ca.saldo > 0.005)
+      / nullif(sum(ca.saldo) FILTER (WHERE ca.saldo > 0.005), 0)
+    unidad: dias
+  ventas_netas_presupuesto:
+    nombre: Ventas netas presupuestadas
+    descripcion: Presupuesto mensual de ventas netas por línea.
+    hecho: presupuesto
+    expr: sum(pp.ventas_netas)
+    unidad: MXN
+  toneladas_presupuesto:
+    nombre: Toneladas presupuestadas
+    descripcion: Presupuesto mensual de toneladas por línea.
+    hecho: presupuesto
+    expr: sum(pp.toneladas)
+    unidad: t
+  margen_bruto_presupuesto:
+    nombre: Margen bruto presupuestado
+    descripcion: Presupuesto mensual de margen bruto por línea.
+    hecho: presupuesto
+    expr: sum(pp.margen_bruto)
+    unidad: MXN
+    sensibilidad: confidencial
+  cumplimiento_presupuesto:
+    nombre: Cumplimiento del presupuesto de ventas
+    descripcion: Ventas netas reales entre ventas netas presupuestadas.
+    formula: "{ventas_netas} / nullif({ventas_netas_presupuesto}, 0)"
+    unidad: fraccion
+  cumplimiento_presupuesto_toneladas:
+    nombre: Cumplimiento del presupuesto de toneladas
+    descripcion: Toneladas vendidas entre toneladas presupuestadas.
+    formula: "{toneladas_vendidas} / nullif({toneladas_presupuesto}, 0)"
+    unidad: fraccion

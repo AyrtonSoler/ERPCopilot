@@ -1,0 +1,30 @@
+metricas:
+  existencias_t:
+    nombre: Existencias
+    descripcion: Toneladas en existencia a la fecha de corte.
+    hecho: inventario_actual
+    expr: sum(inv.toneladas)
+    unidad: t
+  demanda_30d_t:
+    nombre: Demanda de los últimos 30 días
+    descripcion: Toneladas pedidas (no canceladas) en los 30 días previos a la fecha de corte.
+    hecho: inventario_actual
+    expr: sum(inv.demanda_30d)
+    unidad: t
+  dias_cobertura:
+    nombre: Días de cobertura
+    descripcion: Existencias entre la demanda diaria promedio de los últimos 30 días.
+    formula: "{existencias_t} / nullif({demanda_30d_t} / 30.0, 0)"
+    unidad: dias
+  entradas_t:
+    nombre: Entradas de inventario
+    descripcion: Toneladas recibidas (producción, transferencias y saldo inicial).
+    hecho: movimientos
+    expr: coalesce(sum(m.cantidad_t) FILTER (WHERE m.cantidad_t > 0), 0)
+    unidad: t
+  toneladas_despachadas:
+    nombre: Toneladas despachadas
+    descripcion: Toneladas embarcadas a clientes.
+    hecho: movimientos
+    expr: coalesce(-sum(m.cantidad_t) FILTER (WHERE m.tipo = 'salida_venta'), 0)
+    unidad: t

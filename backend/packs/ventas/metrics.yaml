@@ -1,0 +1,61 @@
+# Métricas del paquete Ventas. Los nombres son únicos en todo el catálogo.
+# unidad: t | MXN | MXN/t | fraccion | dias | horas | conteo
+metricas:
+  toneladas_vendidas:
+    nombre: Toneladas vendidas
+    descripcion: Toneladas pedidas en pedidos no cancelados, por fecha del pedido.
+    hecho: ventas
+    expr: sum(pl.toneladas)
+    unidad: t
+  ventas_netas:
+    nombre: Ventas netas
+    descripcion: Valor de los pedidos no cancelados antes de IVA (toneladas x precio pactado).
+    hecho: ventas
+    expr: sum(pl.toneladas * pl.precio_t)
+    unidad: MXN
+  numero_pedidos:
+    nombre: Número de pedidos
+    descripcion: Pedidos no cancelados.
+    hecho: ventas
+    expr: count(DISTINCT p.id)
+    unidad: conteo
+  numero_clientes:
+    nombre: Clientes con compra
+    descripcion: Clientes distintos con al menos un pedido no cancelado en el periodo.
+    hecho: ventas
+    expr: count(DISTINCT p.cliente_id)
+    unidad: conteo
+  precio_promedio_t:
+    nombre: Precio promedio por tonelada
+    descripcion: Ventas netas entre toneladas vendidas.
+    formula: "{ventas_netas} / nullif({toneladas_vendidas}, 0)"
+    unidad: MXN/t
+  descuento_promedio:
+    nombre: Descuento promedio
+    descripcion: Descuento sobre lista ponderado por toneladas (refleja precios especiales).
+    hecho: ventas
+    expr: sum(pl.descuento_pct * pl.toneladas) / nullif(sum(pl.toneladas), 0)
+    unidad: fraccion
+    sensibilidad: confidencial
+  toneladas_pendientes:
+    nombre: Toneladas pendientes de surtir
+    descripcion: Toneladas aún no surtidas de pedidos abiertos o surtidos parcialmente.
+    hecho: ventas
+    expr: >-
+      coalesce(sum(pl.toneladas - pl.toneladas_surtidas)
+               FILTER (WHERE p.estatus IN ('abierto', 'surtido_parcial')), 0)
+    unidad: t
+  pedidos_abiertos:
+    nombre: Pedidos abiertos
+    descripcion: Pedidos abiertos o surtidos parcialmente.
+    hecho: ventas
+    expr: count(DISTINCT p.id) FILTER (WHERE p.estatus IN ('abierto', 'surtido_parcial'))
+    unidad: conteo
+  pedidos_atrasados:
+    nombre: Pedidos atrasados
+    descripcion: Pedidos abiertos o parciales con fecha comprometida anterior a la fecha de corte.
+    hecho: ventas
+    expr: >-
+      count(DISTINCT p.id) FILTER (WHERE p.estatus IN ('abierto', 'surtido_parcial')
+                                     AND p.fecha_entrega_comprometida < erp.fecha_corte())
+    unidad: conteo

@@ -1,0 +1,85 @@
+# Matriz de acceso de los 9 roles de demo (docs/ERPCopilot_DesignDocument.md,
+# "Roles y permisos"). La aplica el código, nunca el LLM.
+#
+# Niveles por área:
+#   T = todo el área, incluido lo confidencial
+#   A = solo agregados (sin cliente, pedido, factura ni proveedor), con confidencial agregado
+#   P = solo su alcance (cartera propia, CEDIS o planta), sin confidencial
+#   L = lectura limitada, sin confidencial
+#   (área ausente) = el paquete no se carga
+# transaccion: puede proponer la transacción del área (se ejecuta solo al aprobar).
+# datos_personales: puede ver campos restringidos (contactos) del área, siempre dentro de su alcance.
+
+areas:
+  ventas: Ventas
+  operaciones: Operaciones
+  finanzas: Finanzas
+  produccion: Producción
+  compras: Compras
+
+roles:
+  ceo:
+    nombre: Director General (CEO)
+    acceso:
+      ventas: {nivel: A}
+      operaciones: {nivel: A}
+      finanzas: {nivel: A}
+      produccion: {nivel: A}
+      compras: {nivel: A}
+
+  cfo:
+    nombre: Director de Finanzas (CFO)
+    acceso:
+      ventas: {nivel: A}
+      operaciones: {nivel: A}
+      finanzas: {nivel: T}
+      produccion: {nivel: A}
+      compras: {nivel: A}
+
+  coo:
+    nombre: Director de Operaciones (COO)
+    acceso:
+      ventas: {nivel: A}
+      operaciones: {nivel: T}
+      produccion: {nivel: T}
+      compras: {nivel: T}
+
+  gerente_comercial:
+    nombre: Gerente Comercial
+    acceso:
+      ventas: {nivel: T, transaccion: true, datos_personales: true}
+      operaciones: {nivel: L}
+      finanzas: {nivel: L}
+
+  vendedor:
+    nombre: Vendedor
+    acceso:
+      ventas: {nivel: P, transaccion: true, datos_personales: true}
+      operaciones: {nivel: L}
+
+  jefe_almacen:
+    nombre: Jefe de Almacén
+    acceso:
+      operaciones: {nivel: P, transaccion: true}
+      produccion: {nivel: L}
+      compras: {nivel: L}
+
+  analista_finanzas:
+    nombre: Analista de Finanzas
+    acceso:
+      ventas: {nivel: L}
+      finanzas: {nivel: T, transaccion: true, datos_personales: true}
+      compras: {nivel: L}
+
+  jefe_produccion:
+    nombre: Jefe de Producción
+    acceso:
+      operaciones: {nivel: L}
+      produccion: {nivel: P}
+      compras: {nivel: L}
+
+  comprador:
+    nombre: Comprador
+    acceso:
+      operaciones: {nivel: L}
+      compras: {nivel: T, datos_personales: true}

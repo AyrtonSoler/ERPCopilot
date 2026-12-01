@@ -1,0 +1,6 @@
+area: ventas
+nombre: Ventas
+descripcion: Pedidos, clientes, toneladas vendidas y precios.
+transaccion: crear_pedido
+pantalla: /ventas/pedidos
+documentos: [lista_precios, politica_credito]

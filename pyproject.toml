@@ -10,10 +10,21 @@ dependencies = [
     "pyyaml>=6.0",
     "psycopg[binary]>=3.2",
     "faker>=40.63.0",
+    "mcp>=1.20",
+    "pyjwt>=2.15.1",
+    "rapidfuzz>=3.14.6",
+    "tenacity>=9.2.1",
+    "anthropic>=2.14.0",
+    "langgraph>=1.2.24",
+    "fastapi>=0.165.0",
+    "uvicorn[standard]>=0.55.0",
+    "sentence-transformers>=5.1",
+    "torch>=2.15.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=8.3",
     "ruff>=0.6",
 ]
@@ -28,7 +39,11 @@ packages = ["backend", "data"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["db: requiere PostgreSQL (make db)"]
+markers = [
+    "db: requiere PostgreSQL (make db)",
+    "llm: llama al modelo real (RUN_LLM_TESTS=1, tiene costo)",
+    "modelos: usa e5 y el reranker reales (RUN_MODEL_TESTS=1, descarga modelos)",
+]
 
 [tool.ruff]
 line-length = 100
@@ -36,3 +51,14 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+# Embeddings y reranker corren en CPU: en Linux (Docker) se instala torch sin
+# CUDA para no descargar ~2 GB de librerías de GPU. En macOS y Windows el
+# paquete de PyPI ya es de CPU.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

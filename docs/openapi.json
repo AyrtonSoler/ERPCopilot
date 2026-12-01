@@ -1,0 +1,1510 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Copiloto ERP TYASA (demo)",
+    "description": "Copiloto conversacional sobre un ERP simulado. **Datos sintéticos**: no representan cifras de TYASA.",
+    "version": "0.4.0"
+  },
+  "paths": {
+    "/auth/usuarios-demo": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Listar Usuarios Demo",
+        "description": "Usuarios para el selector de la demo (uno por rol).",
+        "operationId": "listar_usuarios_demo_auth_usuarios_demo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UsuarioDemo"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Usuarios Demo Auth Usuarios Demo Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/demo-login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Demo Login",
+        "description": "Inicia sesión como uno de los usuarios de demo. Regresa un token Bearer.",
+        "operationId": "demo_login_auth_demo_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sesion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/yo": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Yo",
+        "description": "Perfil y accesos del usuario de la sesión.",
+        "operationId": "yo_auth_yo_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerfilUsuario"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Chat",
+        "description": "Envía un mensaje y recibe la respuesta en streaming: `ruta`, `herramienta`,\n`tabla`, `grafica`, `enlace`, `transaccion`, `aclaracion`, `token`, `error`\ny, al final, `fin` con uso de tokens, costo y verificación.",
+        "operationId": "chat_chat_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudChat"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Eventos del turno (ver backend/copilot/eventos.py).",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/erp/pantallas": {
+      "get": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Listar Pantallas",
+        "description": "Pantallas que el rol puede abrir (menú).",
+        "operationId": "listar_pantallas_erp_pantallas_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "title": "Response Listar Pantallas Erp Pantallas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/erp/inicio": {
+      "get": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Inicio",
+        "description": "Indicadores clave del rol (ya filtrados por permisos y alcance).",
+        "operationId": "inicio_erp_inicio_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inicio"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/erp/{pantalla}": {
+      "get": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Pantalla",
+        "description": "Tabla de una pantalla con filtros en la query string (los mismos que\ngenera `navegar_a`, p. ej. `/erp/pedidos?cliente=C0001&atrasados=si`).",
+        "operationId": "pantalla_erp__pantalla__get",
+        "parameters": [
+          {
+            "name": "pantalla",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pantalla"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Pagina"
+            }
+          },
+          {
+            "name": "por_pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Por Pagina"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoPantalla"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/salud": {
+      "get": {
+        "tags": [
+          "salud"
+        ],
+        "summary": "Salud",
+        "operationId": "salud_salud_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Salud Salud Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ColumnaPantalla": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "etiqueta",
+          "tipo"
+        ],
+        "title": "ColumnaPantalla"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Inicio": {
+        "properties": {
+          "usuario": {
+            "type": "string",
+            "title": "Usuario"
+          },
+          "rol": {
+            "type": "string",
+            "title": "Rol"
+          },
+          "fecha_corte": {
+            "type": "string",
+            "title": "Fecha Corte"
+          },
+          "tarjetas": {
+            "items": {
+              "$ref": "#/components/schemas/Tarjeta"
+            },
+            "type": "array",
+            "title": "Tarjetas"
+          },
+          "datos_sinteticos": {
+            "type": "boolean",
+            "title": "Datos Sinteticos",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "usuario",
+          "rol",
+          "fecha_corte",
+          "tarjetas"
+        ],
+        "title": "Inicio"
+      },
+      "PerfilUsuario": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "rol": {
+            "type": "string",
+            "title": "Rol"
+          },
+          "rol_nombre": {
+            "type": "string",
+            "title": "Rol Nombre"
+          },
+          "area": {
+            "type": "string",
+            "title": "Area"
+          },
+          "accesos": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Accesos"
+          },
+          "alcance": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Alcance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "nombre",
+          "rol",
+          "rol_nombre",
+          "area",
+          "accesos",
+          "alcance"
+        ],
+        "title": "PerfilUsuario"
+      },
+      "ResultadoPantalla": {
+        "properties": {
+          "pantalla": {
+            "type": "string",
+            "title": "Pantalla"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "columnas": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnaPantalla"
+            },
+            "type": "array",
+            "title": "Columnas"
+          },
+          "filas": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Filas"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "pagina": {
+            "type": "integer",
+            "title": "Pagina"
+          },
+          "por_pagina": {
+            "type": "integer",
+            "title": "Por Pagina"
+          },
+          "filtros": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Filtros"
+          },
+          "campos_ocultos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Campos Ocultos"
+          },
+          "alcance_aplicado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alcance Aplicado"
+          },
+          "datos_sinteticos": {
+            "type": "boolean",
+            "title": "Datos Sinteticos",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "pantalla",
+          "titulo",
+          "columnas",
+          "filas",
+          "total",
+          "pagina",
+          "por_pagina",
+          "filtros"
+        ],
+        "title": "ResultadoPantalla"
+      },
+      "Sesion": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo",
+            "default": "bearer"
+          },
+          "expira_en_s": {
+            "type": "integer",
+            "title": "Expira En S"
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/PerfilUsuario"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "expira_en_s",
+          "usuario"
+        ],
+        "title": "Sesion"
+      },
+      "SolicitudChat": {
+        "properties": {
+          "mensaje": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Mensaje"
+          },
+          "conversacion_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversacion Id",
+            "description": "Para continuar una conversación; se omite en la primera."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mensaje"
+        ],
+        "title": "SolicitudChat"
+      },
+      "SolicitudLogin": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "title": "SolicitudLogin"
+      },
+      "Tarjeta": {
+        "properties": {
+          "metrica": {
+            "type": "string",
+            "title": "Metrica"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          },
+          "periodo": {
+            "type": "string",
+            "title": "Periodo"
+          },
+          "anterior": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anterior"
+          },
+          "periodo_anterior": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodo Anterior"
+          },
+          "alcance_aplicado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alcance Aplicado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metrica",
+          "titulo",
+          "unidad",
+          "valor",
+          "periodo"
+        ],
+        "title": "Tarjeta"
+      },
+      "UsuarioDemo": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "rol": {
+            "type": "string",
+            "title": "Rol"
+          },
+          "rol_nombre": {
+            "type": "string",
+            "title": "Rol Nombre"
+          },
+          "area": {
+            "type": "string",
+            "title": "Area"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "nombre",
+          "rol",
+          "rol_nombre",
+          "area"
+        ],
+        "title": "UsuarioDemo"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "EventoChat": {
+        "discriminator": {
+          "mapping": {
+            "aclaracion": "#/components/schemas/EventoAclaracion",
+            "enlace": "#/components/schemas/EventoEnlace",
+            "error": "#/components/schemas/EventoError",
+            "fin": "#/components/schemas/EventoFin",
+            "grafica": "#/components/schemas/EventoGrafica",
+            "herramienta": "#/components/schemas/EventoHerramienta",
+            "reemplazo": "#/components/schemas/EventoReemplazo",
+            "ruta": "#/components/schemas/EventoRuta",
+            "tabla": "#/components/schemas/EventoTabla",
+            "token": "#/components/schemas/EventoToken",
+            "transaccion": "#/components/schemas/EventoTransaccion",
+            "verificacion": "#/components/schemas/EventoVerificacion"
+          },
+          "propertyName": "tipo"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EventoRuta"
+          },
+          {
+            "$ref": "#/components/schemas/EventoToken"
+          },
+          {
+            "$ref": "#/components/schemas/EventoHerramienta"
+          },
+          {
+            "$ref": "#/components/schemas/EventoTabla"
+          },
+          {
+            "$ref": "#/components/schemas/EventoGrafica"
+          },
+          {
+            "$ref": "#/components/schemas/EventoEnlace"
+          },
+          {
+            "$ref": "#/components/schemas/EventoTransaccion"
+          },
+          {
+            "$ref": "#/components/schemas/EventoAclaracion"
+          },
+          {
+            "$ref": "#/components/schemas/EventoReemplazo"
+          },
+          {
+            "$ref": "#/components/schemas/EventoVerificacion"
+          },
+          {
+            "$ref": "#/components/schemas/EventoError"
+          },
+          {
+            "$ref": "#/components/schemas/EventoFin"
+          }
+        ]
+      },
+      "ColumnaTabla": {
+        "properties": {
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "etiqueta": {
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "dimension",
+              "metrica"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unidad"
+          }
+        },
+        "required": [
+          "nombre",
+          "etiqueta",
+          "tipo"
+        ],
+        "title": "ColumnaTabla",
+        "type": "object"
+      },
+      "EventoAclaracion": {
+        "properties": {
+          "tipo": {
+            "const": "aclaracion",
+            "default": "aclaracion",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          },
+          "candidatos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Candidatos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mensaje",
+          "candidatos"
+        ],
+        "title": "EventoAclaracion",
+        "type": "object"
+      },
+      "EventoEnlace": {
+        "properties": {
+          "tipo": {
+            "const": "enlace",
+            "default": "enlace",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "pantalla": {
+            "description": "Clave para GET /erp/{pantalla}.",
+            "title": "Pantalla",
+            "type": "string"
+          },
+          "filtros": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Filtros",
+            "type": "object"
+          },
+          "ruta": {
+            "description": "Ruta del front con filtros, p. ej. /ventas/pedidos?cliente=C0001",
+            "title": "Ruta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "titulo",
+          "pantalla",
+          "ruta"
+        ],
+        "title": "EventoEnlace",
+        "type": "object"
+      },
+      "EventoError": {
+        "properties": {
+          "tipo": {
+            "const": "error",
+            "default": "error",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mensaje"
+        ],
+        "title": "EventoError",
+        "type": "object"
+      },
+      "EventoFin": {
+        "properties": {
+          "tipo": {
+            "const": "fin",
+            "default": "fin",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "conversacion_id": {
+            "title": "Conversacion Id",
+            "type": "string"
+          },
+          "respuesta": {
+            "title": "Respuesta",
+            "type": "string"
+          },
+          "pregunta": {
+            "anyOf": [
+              {
+                "enum": [
+                  "informativa",
+                  "analitica",
+                  "navegacional",
+                  "transaccional",
+                  "plan",
+                  "conversacional",
+                  "fuera_de_tema"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pregunta"
+          },
+          "pasos": {
+            "default": 0,
+            "title": "Pasos",
+            "type": "integer"
+          },
+          "latencia_ms": {
+            "default": 0,
+            "title": "Latencia Ms",
+            "type": "integer"
+          },
+          "uso": {
+            "$ref": "#/components/schemas/UsoTurno"
+          },
+          "verificacion": {
+            "additionalProperties": true,
+            "title": "Verificacion",
+            "type": "object"
+          },
+          "datos_sinteticos": {
+            "default": true,
+            "title": "Datos Sinteticos",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversacion_id",
+          "respuesta"
+        ],
+        "title": "EventoFin",
+        "type": "object"
+      },
+      "EventoGrafica": {
+        "properties": {
+          "tipo": {
+            "const": "grafica",
+            "default": "grafica",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "opcion": {
+            "additionalProperties": true,
+            "description": "Objeto `option` de ECharts, listo para setOption.",
+            "title": "Opcion",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "opcion"
+        ],
+        "title": "EventoGrafica",
+        "type": "object"
+      },
+      "EventoHerramienta": {
+        "properties": {
+          "tipo": {
+            "const": "herramienta",
+            "default": "herramienta",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "fase": {
+            "enum": [
+              "inicio",
+              "fin"
+            ],
+            "title": "Fase",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "argumentos": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Argumentos"
+          },
+          "ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ok"
+          },
+          "codigo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Codigo"
+          },
+          "mensaje": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mensaje"
+          }
+        },
+        "required": [
+          "fase",
+          "id",
+          "nombre"
+        ],
+        "title": "EventoHerramienta",
+        "type": "object"
+      },
+      "EventoReemplazo": {
+        "properties": {
+          "tipo": {
+            "const": "reemplazo",
+            "default": "reemplazo",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "texto": {
+            "description": "Texto definitivo; sustituye lo transmitido con `token`.",
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "texto"
+        ],
+        "title": "EventoReemplazo",
+        "type": "object"
+      },
+      "EventoRuta": {
+        "properties": {
+          "tipo": {
+            "const": "ruta",
+            "default": "ruta",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "pregunta": {
+            "enum": [
+              "informativa",
+              "analitica",
+              "navegacional",
+              "transaccional",
+              "plan",
+              "conversacional",
+              "fuera_de_tema"
+            ],
+            "title": "Pregunta",
+            "type": "string"
+          },
+          "especialista": {
+            "title": "Especialista",
+            "type": "string"
+          },
+          "razon": {
+            "default": "",
+            "title": "Razon",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pregunta",
+          "especialista"
+        ],
+        "title": "EventoRuta",
+        "type": "object"
+      },
+      "EventoTabla": {
+        "properties": {
+          "tipo": {
+            "const": "tabla",
+            "default": "tabla",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "id": {
+            "description": "Id de la llamada a herramienta que la produjo.",
+            "title": "Id",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "columnas": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnaTabla"
+            },
+            "title": "Columnas",
+            "type": "array"
+          },
+          "filas": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Filas",
+            "type": "array"
+          },
+          "periodo": {
+            "title": "Periodo",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "alcance_aplicado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Alcance Aplicado"
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Advertencias",
+            "type": "array"
+          },
+          "truncado": {
+            "default": false,
+            "title": "Truncado",
+            "type": "boolean"
+          },
+          "sql": {
+            "description": "Para el botón 'ver consulta'.",
+            "title": "Sql",
+            "type": "string"
+          },
+          "parametros": {
+            "items": {},
+            "title": "Parametros",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "columnas",
+          "filas",
+          "periodo",
+          "fecha_corte",
+          "sql"
+        ],
+        "title": "EventoTabla",
+        "type": "object"
+      },
+      "EventoToken": {
+        "properties": {
+          "tipo": {
+            "const": "token",
+            "default": "token",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "texto"
+        ],
+        "title": "EventoToken",
+        "type": "object"
+      },
+      "EventoTransaccion": {
+        "properties": {
+          "tipo": {
+            "const": "transaccion",
+            "default": "transaccion",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "id": {
+            "description": "Id en erp.transacciones_pendientes.",
+            "title": "Id",
+            "type": "string"
+          },
+          "tipo_transaccion": {
+            "title": "Tipo Transaccion",
+            "type": "string"
+          },
+          "resumen": {
+            "title": "Resumen",
+            "type": "string"
+          },
+          "detalle": {
+            "additionalProperties": true,
+            "title": "Detalle",
+            "type": "object"
+          },
+          "validaciones": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Validaciones",
+            "type": "array"
+          },
+          "ejecutable": {
+            "title": "Ejecutable",
+            "type": "boolean"
+          },
+          "mensaje": {
+            "title": "Mensaje",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tipo_transaccion",
+          "resumen",
+          "detalle",
+          "validaciones",
+          "ejecutable",
+          "mensaje"
+        ],
+        "title": "EventoTransaccion",
+        "type": "object"
+      },
+      "EventoVerificacion": {
+        "properties": {
+          "tipo": {
+            "const": "verificacion",
+            "default": "verificacion",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "verificada",
+              "corregida",
+              "abstencion",
+              "sin_contenido",
+              "no_aplica"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "cifras_revisadas": {
+            "default": 0,
+            "title": "Cifras Revisadas",
+            "type": "integer"
+          },
+          "cifras_sin_respaldo": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cifras Sin Respaldo",
+            "type": "array"
+          },
+          "citas_revisadas": {
+            "default": 0,
+            "title": "Citas Revisadas",
+            "type": "integer"
+          },
+          "citas_invalidas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Citas Invalidas",
+            "type": "array"
+          },
+          "parrafos_sin_cita": {
+            "default": 0,
+            "title": "Parrafos Sin Cita",
+            "type": "integer"
+          },
+          "afirmaciones_sin_respaldo": {
+            "default": 0,
+            "title": "Afirmaciones Sin Respaldo",
+            "type": "integer"
+          },
+          "revision_citas": {
+            "default": "no_aplica",
+            "title": "Revision Citas",
+            "type": "string"
+          },
+          "regenerada": {
+            "default": false,
+            "title": "Regenerada",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "estado"
+        ],
+        "title": "EventoVerificacion",
+        "type": "object"
+      },
+      "UsoTurno": {
+        "properties": {
+          "llamadas_llm": {
+            "default": 0,
+            "title": "Llamadas Llm",
+            "type": "integer"
+          },
+          "tokens_entrada": {
+            "default": 0,
+            "title": "Tokens Entrada",
+            "type": "integer"
+          },
+          "tokens_salida": {
+            "default": 0,
+            "title": "Tokens Salida",
+            "type": "integer"
+          },
+          "tokens_cache_lectura": {
+            "default": 0,
+            "title": "Tokens Cache Lectura",
+            "type": "integer"
+          },
+          "tokens_cache_escritura": {
+            "default": 0,
+            "title": "Tokens Cache Escritura",
+            "type": "integer"
+          },
+          "costo_usd": {
+            "default": 0.0,
+            "title": "Costo Usd",
+            "type": "number"
+          },
+          "modelos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modelos",
+            "type": "array"
+          }
+        },
+        "title": "UsoTurno",
+        "type": "object"
+      }
+    }
+  }
+}
