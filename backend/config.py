@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     # Máximo de llamadas al modelo por turno (límite de pasos del orquestador).
     max_pasos_turno: int = 6
 
+    # Plazo para aprobar una transacción propuesta (segundos); después expira.
+    transaccion_ttl_s: int = 30 * 60
+
+    # --- Guardrails ---
+    # Clasificador de inyección (el de LLM Guard PromptInjection):
+    # deberta | ninguno. Las reglas en español corren siempre.
+    guardrail_inyeccion_modelo: str = "deberta"
+    # Probabilidad mínima de INJECTION para considerar que el modelo detectó algo.
+    guardrail_inyeccion_umbral: float = 0.92
+    # Detector de datos personales en la respuesta: presidio | regex | ninguno.
+    guardrail_pii: str = "presidio"
+
     # --- Documentos (RAG) y verificador ---
     # Embeddings con que `make ingest` carga los documentos: e5 | hash.
     rag_embebedor: str = "e5"

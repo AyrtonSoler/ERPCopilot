@@ -61,6 +61,7 @@ class ClienteERP:
         self._clientes = [cliente] if isinstance(cliente, Client) else list(cliente)
         self.usuario = usuario
         self._pol = politicas or cargar_politicas()
+        self.politicas = self._pol
         self._permitidas: dict[str, tuple[Tool, Client]] | None = None
 
     async def herramientas(self) -> list[Tool]:

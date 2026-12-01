@@ -9,12 +9,16 @@ Por turno se guarda un evento `turno` en `erp.auditoria`:
 | herramientas usadas   | herramienta (lista) y parametros (llamadas con args)     |
 | decisión              | decision: tipo de pregunta / resultado                   |
 | supervisión humana    | supervision_humana: true si se propuso una transacción   |
-| quién aprobó          | aprobado_por (lo llena la aprobación, Fase 6)            |
+| quién aprobó          | evento `transaccion_aprobada`: aprobado_por              |
 | justificación         | justificacion: motivo de rechazo o del enrutamiento      |
 | costo y desempeño     | detalle: tokens, costo USD, modelos, latencia, pasos     |
+| guardrails            | detalle.guardrails: reglas que actuaron (y las de solo   |
+|                       | registro, p. ej. el clasificador sin señales)            |
 
 Cada llamada a herramienta deja además su propio evento `herramienta`
-(backend/tools/ejecucion.py) y cada propuesta su `transaccion_propuesta`.
+(backend/tools/ejecucion.py), cada propuesta su `transaccion_propuesta` y
+cada decisión del usuario su `transaccion_aprobada` / `rechazada` / `fallida` /
+`expirada` con `supervision_humana` y `aprobado_por` (backend/tools/aprobacion.py).
 """
 
 from __future__ import annotations
@@ -46,6 +50,7 @@ def registrar_turno(
     decision: str,
     justificacion: str | None = None,
     verificacion: dict[str, Any] | None = None,
+    guardrails: list[dict[str, Any]] | None = None,
 ) -> int | None:
     """Guarda el turno. Un fallo de auditoría se registra en log pero no
     interrumpe la respuesta ya entregada."""
@@ -68,6 +73,7 @@ def registrar_turno(
                 "latencia_ms": latencia_ms,
                 "uso": uso.model_dump(),
                 "verificacion": verificacion or {},
+                "guardrails": guardrails or [],
             },
         )
     except psycopg.Error:
