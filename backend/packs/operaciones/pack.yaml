@@ -1,0 +1,6 @@
+area: operaciones
+nombre: Operaciones
+descripcion: Inventario por CEDIS, cobertura y movimientos.
+transaccion: transferir_inventario
+pantalla: /operaciones/inventario
+documentos: [fichas_tecnicas, normas_producto]

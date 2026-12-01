@@ -1,0 +1,39 @@
+metricas:
+  gasto_compras:
+    nombre: Gasto en compras
+    descripcion: Importe de órdenes de compra no canceladas, antes de IVA.
+    hecho: compras
+    expr: sum(oc.total)
+    unidad: MXN
+    sensibilidad: confidencial
+  numero_ordenes_compra:
+    nombre: Órdenes de compra
+    descripcion: Órdenes de compra no canceladas.
+    hecho: compras
+    expr: count(*)
+    unidad: conteo
+  ordenes_compra_abiertas:
+    nombre: Órdenes de compra abiertas
+    descripcion: Órdenes abiertas o recibidas parcialmente.
+    hecho: compras
+    expr: count(*) FILTER (WHERE oc.estatus IN ('abierta', 'parcial'))
+    unidad: conteo
+  toneladas_compradas:
+    nombre: Toneladas compradas
+    descripcion: Cantidad comprada de insumos medidos en toneladas (chatarra, ferroaleaciones...).
+    hecho: compras
+    expr: coalesce(sum(oc.cantidad) FILTER (WHERE oc.unidad = 't'), 0)
+    unidad: t
+  gasto_compras_t:
+    nombre: Gasto en insumos medidos en toneladas
+    descripcion: Importe de las órdenes de compra cuya unidad es la tonelada.
+    hecho: compras
+    expr: coalesce(sum(oc.total) FILTER (WHERE oc.unidad = 't'), 0)
+    unidad: MXN
+    sensibilidad: confidencial
+  precio_promedio_compra_t:
+    nombre: Precio promedio de compra por tonelada
+    descripcion: Gasto en insumos por tonelada entre toneladas compradas.
+    formula: "{gasto_compras_t} / nullif({toneladas_compradas}, 0)"
+    unidad: MXN/t
+    sensibilidad: confidencial

@@ -1,0 +1,6 @@
+area: compras
+nombre: Compras
+descripcion: Gasto por proveedor y categoría, órdenes de compra abiertas.
+transaccion: null
+pantalla: /compras/ordenes
+documentos: [politica_compras, contratos_marco]

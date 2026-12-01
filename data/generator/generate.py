@@ -297,6 +297,7 @@ class GeneradorERP:
         self._pedidos()
         self._simular_inventario()
         self._facturas_y_pagos()
+        self._calibrar_limites_credito()
         self._produccion()
         self._compras()
         self._presupuesto()
@@ -993,6 +994,38 @@ class GeneradorERP:
             ["id", "factura_id", "cliente_id", "fecha", "monto", "metodo", "referencia"],
             [(i + 1, *x[1:]) for i, x in enumerate(pagos)],
         )
+
+    # ----------------------------------------------------------------- crédito
+    def _calibrar_limites_credito(self) -> None:
+        """Ajusta el límite de crédito a lo que el cliente realmente factura.
+
+        El límite inicial se sortea antes de simular la demanda, así que no
+        guarda relación con el volumen. Aquí se fija en ~1.3 veces el saldo que
+        se espera tener abierto (facturación mensual promedio de los últimos
+        12 meses x (plazo/30 + 1)). No usa el generador aleatorio, así que no
+        altera ningún otro dato. Constructora Norte conserva su límite: estar
+        excedido es parte de la anomalía de la demo.
+        """
+        corte = self.cfg.corte
+        fac = self.tablas["facturas"]
+        i_cli, i_fecha, i_total = (fac.columnas.index(c) for c in ("cliente_id", "fecha", "total"))
+        facturado: dict[int, float] = defaultdict(float)
+        for f in fac.filas:
+            if (corte - f[i_fecha]).days < 365:
+                facturado[f[i_cli]] += float(f[i_total])
+        cli = self.tablas["clientes"]
+        i_id, i_lim, i_plazo, i_nombre = (
+            cli.columnas.index(c)
+            for c in ("id", "limite_credito", "plazo_credito_dias", "razon_social")
+        )
+        filas = []
+        for c in cli.filas:
+            fila = list(c)
+            if fila[i_nombre] != CN:
+                mensual = facturado.get(fila[i_id], 0.0) / 12
+                fila[i_lim] = max(50_000.0, round(mensual * (fila[i_plazo] / 30 + 1) * 1.3, -4))
+            filas.append(tuple(fila))
+        cli.filas = filas
 
     # ----------------------------------------------------------------- producción
     def _produccion(self) -> None:
