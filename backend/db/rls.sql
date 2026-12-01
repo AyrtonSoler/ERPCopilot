@@ -22,7 +22,10 @@ $$;
 
 GRANT USAGE ON SCHEMA erp TO erp_app;
 GRANT SELECT ON ALL TABLES IN SCHEMA erp TO erp_app;
-GRANT INSERT, UPDATE ON erp.auditoria, erp.transacciones_pendientes, erp.pedidos,
+-- La bitácora es de solo agregar: la aplicación inserta pero no modifica ni borra.
+GRANT INSERT ON erp.auditoria TO erp_app;
+-- Escrituras del ERP: solo las hace backend/tools/aprobacion.py tras la aprobación.
+GRANT INSERT, UPDATE ON erp.transacciones_pendientes, erp.pedidos,
     erp.pedido_lineas, erp.pagos, erp.facturas, erp.inventario_movimientos TO erp_app;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA erp TO erp_app;
 GRANT EXECUTE ON FUNCTION erp.fecha_corte() TO erp_app;
@@ -65,3 +68,28 @@ CREATE POLICY alcance_facturas ON erp.facturas
 ALTER TABLE erp.pagos ENABLE ROW LEVEL SECURITY;
 CREATE POLICY alcance_pagos ON erp.pagos
     USING (EXISTS (SELECT 1 FROM erp.clientes c WHERE c.id = cliente_id));
+
+-- Cada usuario ve y resuelve solo sus propias transacciones propuestas.
+ALTER TABLE erp.transacciones_pendientes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY propias_transacciones ON erp.transacciones_pendientes
+    USING (usuario_id = nullif(current_setting('app.usuario_id', true), '')::integer)
+    WITH CHECK (usuario_id = nullif(current_setting('app.usuario_id', true), '')::integer);
+
+-- Folio del siguiente pedido (PV-AAAA-NNNNNN). Corre con los permisos del dueño
+-- porque, con RLS, un vendedor solo ve sus pedidos y calcularía un folio
+-- repetido. Solo devuelve el consecutivo; el candado evita folios duplicados
+-- entre aprobaciones simultáneas.
+CREATE FUNCTION erp.siguiente_folio_pedido(fecha date) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = erp, pg_temp AS $$
+DECLARE
+    prefijo text := 'PV-' || extract(year FROM fecha)::int || '-';
+    n integer;
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtext('erp.folio_pedido'));
+    SELECT coalesce(max(substr(folio, length(prefijo) + 1)::integer), 0) + 1 INTO n
+      FROM erp.pedidos WHERE folio LIKE prefijo || '%';
+    RETURN prefijo || lpad(n::text, 6, '0');
+END
+$$;
+REVOKE ALL ON FUNCTION erp.siguiente_folio_pedido(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION erp.siguiente_folio_pedido(date) TO erp_app;

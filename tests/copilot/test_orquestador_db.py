@@ -127,7 +127,7 @@ def test_dato_no_confiable_llega_envuelto_al_modelo(turno):
     resultado = segunda["messages"][-1]["content"][0]
     assert resultado["type"] == "tool_result" and not resultado["is_error"]
     notas = json.loads(resultado["content"])["datos"]["notas"]
-    assert notas.startswith('<dato_no_confiable origen="clientes.notas">')
+    assert notas.startswith('<dato_no_confiable origen="clientes.notas"')
 
 
 def test_rechazo_de_permiso_llega_como_resultado_no_como_error(turno):

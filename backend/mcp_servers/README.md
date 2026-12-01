@@ -105,7 +105,10 @@ reglas de negocio (existencias, cartera vencida, crédito, saldo, referencia
 única, rangos) y guardan la propuesta en `erp.transacciones_pendientes` con
 estatus `pendiente`, más un evento `transaccion_propuesta` en `erp.auditoria`.
 **No escriben en tablas del ERP** y no existe herramienta para aprobar: eso lo
-hace la persona en la tarjeta de confirmación (Fase 6).
+hace la persona en la tarjeta de confirmación, con `POST /transacciones/{id}/aprobar`.
+Al aprobar, `backend/tools/aprobacion.py` revalida las mismas reglas con los
+datos del momento y escribe con la identidad del usuario (ver
+`backend/copilot/README.md`, "Transacciones: aprobación").
 
 ## Robustez y auditoría
 

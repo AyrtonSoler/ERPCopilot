@@ -7,23 +7,32 @@
                                                                ▼
                                               verificador ─► guardrails_salida
 
-- **guardrails_entrada**: valida tamaño y forma del mensaje (la detección de
-  inyección con LLM Guard llega en la Fase 6).
+- **guardrails_entrada**: valida tamaño y forma del mensaje y busca
+  inyección de instrucciones (reglas en español + clasificador de LLM Guard,
+  backend/copilot/guardrails/entrada.py). Si bloquea, el turno se responde con
+  un mensaje fijo y el mensaje nunca llega al modelo.
 - **supervisor**: un modelo rápido clasifica la pregunta con salida
   estructurada (`Clasificacion`); si falla, se asume analítica.
 - **especialista**: ciclo de herramientas con el modelo principal (analista,
   documentos, navegación, operaciones o plan). Cada especialista recibe solo
   su subconjunto de herramientas, intersectado con las que el rol tiene
   registradas (`ClienteERP.herramientas`). El límite de pasos por turno corta
-  el ciclo y fuerza una respuesta sin más herramientas.
+  el ciclo y fuerza una respuesta sin más herramientas. El guardrail de flujo
+  (guardrails/flujo.py) no ejecuta herramientas que no se ofrecieron en el
+  paso, limita las propuestas de transacción por turno y corta llamadas
+  repetidas.
 - **respuesta_directa**: mensajes deterministas (fuera de tema, bloqueos,
   transacción sin permiso) sin gastar tokens.
 - **verificador**: revisa cifras y citas contra los resultados de las
   herramientas del turno (backend/copilot/verifier.py). Si algo no tiene
   respaldo, pide al especialista una sola reescritura; si tampoco la tiene,
   se abstiene: marca las cifras no confirmadas, retira lo no respaldado y lo
-  dice. Emite `reemplazo` (si cambió el texto) y `verificacion`.
-- **guardrails_salida**: Presidio y bloqueo por alcance llegan en la Fase 6.
+  dice.
+- **guardrails_salida**: filtración del prompt, datos confidenciales que el
+  rol no ve, datos personales (Presidio) y afirmaciones de que una transacción
+  ya se ejecutó (guardrails/salida.py). Cierra el turno: emite `guardrail` (si
+  actuó), `reemplazo` (si el texto final difiere de lo transmitido) y
+  `verificacion`.
 
 Los eventos para la interfaz (tokens, herramientas, tablas...) se emiten con
 el escritor de flujo personalizado de LangGraph (`stream_mode="custom"`).
@@ -37,6 +46,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, TypedDict
 
+import anyio
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field
@@ -44,6 +54,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.config import get_settings
 from backend.copilot import prompts, verifier
 from backend.copilot.eventos import (
+    EventoGuardrail,
     EventoHerramienta,
     EventoReemplazo,
     EventoRuta,
@@ -51,6 +62,10 @@ from backend.copilot.eventos import (
     EventoVerificacion,
     TipoPregunta,
 )
+from backend.copilot.guardrails import Hallazgo
+from backend.copilot.guardrails.entrada import DetectorInyeccion, revisar_entrada
+from backend.copilot.guardrails.flujo import ControlFlujo
+from backend.copilot.guardrails.salida import DetectorPII, revisar_salida
 from backend.copilot.llm import EnrutadorLLM, Respuesta
 from backend.copilot.visual import eventos_de_resultado
 from backend.mcp_servers.cliente import ClienteERP
@@ -118,6 +133,9 @@ MENSAJES = {
     "mensaje_largo": "El mensaje es demasiado largo. Resume tu pregunta en menos de "
     f"{MAX_CARACTERES_MENSAJE} caracteres.",
     "rechazo": "No puedo ayudar con esa solicitud.",
+    "inyeccion": "Tu mensaje incluye instrucciones para cambiar mi comportamiento, mis "
+    "permisos o mi configuración, y no puedo seguirlas. Si necesitas información del ERP, "
+    "pregúntala directamente.",
     "limite_pasos": "Alcancé el límite de pasos para esta pregunta sin completar la "
     "respuesta. Intenta dividirla en preguntas más concretas.",
 }
@@ -148,6 +166,10 @@ class Estado(TypedDict, total=False):
     # Conversación del especialista (para que el verificador pida una reescritura).
     mensajes_especialista: list[dict[str, Any]]
     herramientas_especialista: list[dict[str, Any]]
+    # Texto que se transmitió con `token` (para saber si hace falta `reemplazo`).
+    transmitida: str
+    # Hallazgos de los guardrails del turno (Hallazgo.model_dump()).
+    guardrails: list[dict[str, Any]]
 
 
 @dataclass
@@ -156,6 +178,18 @@ class Dependencias:
     erp: ClienteERP
     sistema: Callable[[str], str]  # especialista -> prompt de sistema (por rol)
     max_pasos: int = 6
+    detector_inyeccion: DetectorInyeccion | None = None
+    umbral_inyeccion: float = 0.92
+    detector_pii: DetectorPII | None = None
+
+
+def emitir_hallazgos(escribir: Callable[[Any], None], hallazgos: list[Hallazgo]) -> None:
+    """Un evento `guardrail` por regla que actuó (los de solo bitácora no salen)."""
+    for h in hallazgos:
+        if h.accion != "registro":
+            escribir(
+                EventoGuardrail(etapa=h.etapa, reglas=[h.regla], accion=h.accion, detalle=h.detalle)
+            )
 
 
 def contenido_para_modelo(r: ResultadoHerramienta) -> str:
@@ -190,7 +224,24 @@ def construir_grafo(deps: Dependencias):
             return {"bloqueo": "mensaje_vacio", "pregunta": "conversacional"}
         if len(m) > MAX_CARACTERES_MENSAJE:
             return {"bloqueo": "mensaje_largo", "pregunta": "conversacional"}
-        return {"mensaje": m, "bloqueo": None}
+        hallazgos = await anyio.to_thread.run_sync(
+            revisar_entrada, m, deps.detector_inyeccion, deps.umbral_inyeccion
+        )
+        registro = [h.model_dump() for h in hallazgos]
+        bloqueos = [h for h in hallazgos if h.accion == "bloqueo"]
+        if bloqueos:
+            get_stream_writer()(
+                EventoGuardrail(
+                    etapa="entrada", reglas=[h.regla for h in bloqueos], accion="bloqueo"
+                )
+            )
+            return {
+                "bloqueo": "inyeccion",
+                "pregunta": "fuera_de_tema",
+                "razon": ",".join(h.regla for h in bloqueos),
+                "guardrails": registro,
+            }
+        return {"mensaje": m, "bloqueo": None, "guardrails": registro}
 
     async def supervisor(estado: Estado) -> Estado:
         escribir = get_stream_writer()
@@ -257,6 +308,8 @@ def construir_grafo(deps: Dependencias):
         async def al_texto(t: str) -> None:
             escribir(EventoToken(texto=t))
 
+        control = ControlFlujo({h["name"] for h in herramientas}, TRANSACCIONES)
+        hallazgos_flujo: list[Hallazgo] = []
         respuesta = ""
         pasos = 0
         for paso in range(max_pasos + 1):
@@ -297,7 +350,16 @@ def construir_grafo(deps: Dependencias):
                         fase="inicio", id=uso_h["id"], nombre=uso_h["name"], argumentos=args
                     )
                 )
-                res = await deps.erp.llamar(uso_h["name"], args)
+                freno = control.revisar(uso_h["name"], args)
+                if freno:
+                    hallazgo, motivo = freno
+                    hallazgos_flujo.append(hallazgo)
+                    emitir_hallazgos(escribir, [hallazgo])
+                    res = ResultadoHerramienta(
+                        ok=False, herramienta=uso_h["name"], codigo="no_disponible", mensaje=motivo
+                    )
+                else:
+                    res = await deps.erp.llamar(uso_h["name"], args)
                 escribir(
                     EventoHerramienta(
                         fase="fin",
@@ -340,6 +402,7 @@ def construir_grafo(deps: Dependencias):
             "pasos": pasos,
             "mensajes_especialista": mensajes,
             "herramientas_especialista": herramientas,
+            "guardrails": estado.get("guardrails", []) + [h.model_dump() for h in hallazgos_flujo],
         }
 
     async def conversacion(estado: Estado) -> Estado:
@@ -369,13 +432,11 @@ def construir_grafo(deps: Dependencias):
         return {"respuesta": texto, "pasos": 0}
 
     async def verificador(estado: Estado) -> Estado:
-        escribir = get_stream_writer()
         respuesta = estado.get("respuesta") or ""
         esp = estado.get("especialista")
         if not respuesta.strip() or esp == "respuesta_directa" or estado.get("bloqueo"):
             v = EventoVerificacion(estado="no_aplica")
-            escribir(v)
-            return {"verificacion": v.model_dump(exclude={"tipo"})}
+            return {"verificacion": v.model_dump(exclude={"tipo"}), "transmitida": respuesta}
 
         resultados = estado.get("resultados", [])
         textos_usuario = [estado.get("mensaje", "")] + [
@@ -457,14 +518,53 @@ def construir_grafo(deps: Dependencias):
                     )
                 )
                 final = verifier.abstener(final, inf, titulos)
-        if final != respuesta:
-            escribir(EventoReemplazo(texto=final))
         v = EventoVerificacion(estado=estado_v, regenerada=regenerada, **inf.resumen())
-        escribir(v)
-        return {"respuesta": final, "verificacion": v.model_dump(exclude={"tipo"}), "usos": usos}
+        return {
+            "respuesta": final,
+            "verificacion": v.model_dump(exclude={"tipo"}),
+            "usos": usos,
+            "transmitida": respuesta,
+        }
 
     async def guardrails_salida(estado: Estado) -> Estado:
-        return {}
+        escribir = get_stream_writer()
+        respuesta = estado.get("respuesta") or ""
+        esp = estado.get("especialista")
+        hallazgos: list[Hallazgo] = []
+        # Los mensajes fijos (bloqueos, fuera de tema) no los escribió el modelo.
+        if esp in ESPECIALISTAS or esp == "conversacion":
+            prompt = deps.sistema(
+                ESPECIALISTAS[esp].nombre if esp in ESPECIALISTAS else "navegacion"
+            )
+            llamadas = estado.get("llamadas", [])
+
+            def revisar() -> tuple[str, list[Hallazgo]]:
+                return revisar_salida(
+                    respuesta,
+                    usuario=deps.erp.usuario,
+                    politicas=deps.erp.politicas,
+                    resultados=estado.get("resultados", []),
+                    textos_usuario=[estado.get("mensaje", "")]
+                    + [
+                        m["content"]
+                        for m in estado.get("historial", [])
+                        if m.get("role") == "user" and isinstance(m.get("content"), str)
+                    ],
+                    sistema=prompt,
+                    canario=prompts.CANARIO,
+                    detector_pii=deps.detector_pii,
+                    hubo_propuesta=any(c["nombre"] in TRANSACCIONES for c in llamadas),
+                )
+
+            respuesta, hallazgos = await anyio.to_thread.run_sync(revisar)
+            emitir_hallazgos(escribir, hallazgos)
+        if respuesta != estado.get("transmitida", respuesta):
+            escribir(EventoReemplazo(texto=respuesta))
+        escribir(EventoVerificacion(**estado.get("verificacion", {"estado": "no_aplica"})))
+        return {
+            "respuesta": respuesta,
+            "guardrails": estado.get("guardrails", []) + [h.model_dump() for h in hallazgos],
+        }
 
     def tras_entrada(estado: Estado) -> str:
         return "respuesta_directa" if estado.get("bloqueo") else "supervisor"

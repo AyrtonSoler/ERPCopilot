@@ -3,14 +3,16 @@
 `POST /chat` los transmite como Server-Sent Events: una línea `event: <tipo>`
 y una línea `data: <json>` por evento. El orden típico es:
 
-    ruta → (herramienta inicio/fin, tabla, grafica, enlace, transaccion, aclaracion)* →
-    token* → [reemplazo] → verificacion → fin
+    [guardrail] → ruta → (herramienta inicio/fin, tabla, grafica, enlace, transaccion,
+    aclaracion, guardrail)* → token* → [guardrail] → [reemplazo] → verificacion → fin
 
 `token` puede intercalarse con los eventos de herramienta. El texto de los
 `token` es **provisional** hasta que llega `verificacion`: si el verificador
 corrige o se abstiene, antes llega `reemplazo` con el texto definitivo, que
-sustituye todo lo transmitido. `error` puede llegar en cualquier momento y
-siempre va seguido de `fin`.
+sustituye todo lo transmitido (también si un guardrail de salida cambió el
+texto). `error` puede llegar en cualquier momento y siempre va seguido de `fin`.
+Si el guardrail de entrada bloquea el mensaje, no hay `ruta`: llegan
+`guardrail`, el `token` con la respuesta fija, `verificacion` y `fin`.
 """
 
 from __future__ import annotations
@@ -135,6 +137,16 @@ class EventoVerificacion(BaseModel):
     regenerada: bool = False
 
 
+class EventoGuardrail(BaseModel):
+    """Un guardrail actuó (los hallazgos de solo bitácora no se emiten)."""
+
+    tipo: Literal["guardrail"] = "guardrail"
+    etapa: Literal["entrada", "flujo", "salida"]
+    reglas: list[str]
+    accion: Literal["bloqueo", "redaccion", "aviso"]
+    detalle: str = ""
+
+
 class EventoError(BaseModel):
     tipo: Literal["error"] = "error"
     mensaje: str
@@ -159,6 +171,9 @@ class EventoFin(BaseModel):
     latencia_ms: int = 0
     uso: UsoTurno = Field(default_factory=UsoTurno)
     verificacion: dict[str, Any] = Field(default_factory=dict)
+    guardrails: list[dict[str, Any]] = Field(
+        default_factory=list, description="Hallazgos de los guardrails en el turno."
+    )
     datos_sinteticos: bool = True
 
 
@@ -173,6 +188,7 @@ Evento = Annotated[
     | EventoAclaracion
     | EventoReemplazo
     | EventoVerificacion
+    | EventoGuardrail
     | EventoError
     | EventoFin,
     Field(discriminator="tipo"),

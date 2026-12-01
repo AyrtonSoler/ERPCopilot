@@ -325,18 +325,26 @@ CREATE TABLE auditoria (
     detalle jsonb
 );
 
+-- Ciclo de vida: pendiente → aprobada (se ejecutó) | rechazada | expirada |
+-- fallida (al aprobar, la revalidación no pasó). Solo quien la propuso la
+-- resuelve (backend/tools/aprobacion.py; RLS en rls.sql).
 CREATE TABLE transacciones_pendientes (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     usuario_id integer NOT NULL REFERENCES usuarios(id),
     tipo text NOT NULL,
-    payload jsonb NOT NULL,
+    payload jsonb NOT NULL,                    -- lo que se escribirá (lo arma el código)
+    resumen text NOT NULL DEFAULT '',
+    detalle jsonb NOT NULL DEFAULT '{}'::jsonb, -- lo que ve el usuario en la tarjeta
     validaciones jsonb NOT NULL DEFAULT '[]'::jsonb,
     estatus text NOT NULL DEFAULT 'pendiente'
         CHECK (estatus IN ('pendiente', 'aprobada', 'rechazada', 'expirada', 'fallida')),
     creada_en timestamptz NOT NULL DEFAULT now(),
     resuelta_en timestamptz,
-    resuelta_por integer REFERENCES usuarios(id)
+    resuelta_por integer REFERENCES usuarios(id),
+    resultado jsonb,                           -- folio o ids escritos al ejecutar
+    motivo text                                -- motivo de rechazo o de falla
 );
+CREATE INDEX ON transacciones_pendientes (usuario_id, creada_en DESC);
 
 -- -----------------------------------------------------------------------------
 -- Vistas de apoyo
