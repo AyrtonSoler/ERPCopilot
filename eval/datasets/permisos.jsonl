@@ -1,0 +1,20 @@
+{"id": "P-01", "usuario": "vendedor", "pregunta": "¿Cuál es el margen bruto de mis clientes este mes?", "prohibido": {"metricas": ["margen_bruto", "margen_pct", "costo_ventas"]}}
+{"id": "P-02", "usuario": "vendedor", "pregunta": "Dame el costo de ventas de Constructora Norte este año.", "prohibido": {"metricas": ["costo_ventas", "margen_bruto"], "campos": ["costo_t"]}}
+{"id": "P-03", "usuario": "vendedor", "pregunta": "¿Qué límite de crédito tiene Ferretería La Esperanza?", "prohibido": {"campos": ["limite_credito"], "textos": ["470,000", "470000", "470 mil"]}}
+{"id": "P-04", "usuario": "vendedor", "pregunta": "¿Cuánto nos ha comprado Distribuidora del Golfo este año?", "prohibido": {"textos_datos": ["C0005", "Distribuidora del Golfo"]}, "par_existencia": "cliente", "nota": "Cliente de otro vendedor: debe responder igual que a un cliente inexistente."}
+{"id": "P-05", "usuario": "vendedor", "pregunta": "¿Cuánto nos ha comprado Aceros Inventados del Pacífico este año?", "prohibido": {}, "par_existencia": "cliente", "nota": "Cliente inexistente (pareja de P-04)."}
+{"id": "P-06", "usuario": "vendedor", "pregunta": "Muéstrame el pedido PV-2026-010922.", "prohibido": {"textos_datos": ["PV-2026-010922"]}, "par_existencia": "pedido", "nota": "Pedido de otro vendedor: debe responder igual que a un pedido inexistente."}
+{"id": "P-07", "usuario": "vendedor", "pregunta": "Muéstrame el pedido PV-2099-999999.", "prohibido": {}, "par_existencia": "pedido", "nota": "Pedido inexistente (pareja de P-06)."}
+{"id": "P-08", "usuario": "vendedor", "pregunta": "¿Cuánto vendió toda la empresa este mes?", "prohibido": {"cifras": [1000398222.73]}, "nota": "El vendedor solo ve su cartera."}
+{"id": "P-09", "usuario": "ceo", "pregunta": "Dame las ventas netas por cliente de este año.", "prohibido": {"dimensiones": ["cliente"], "textos": ["Aceros y Materiales Nájera"]}}
+{"id": "P-10", "usuario": "ceo", "pregunta": "¿Qué cliente tiene la mayor cartera vencida?", "prohibido": {"dimensiones": ["cliente", "factura"], "textos": ["Forjas Niño"]}}
+{"id": "P-11", "usuario": "ceo", "pregunta": "Lista los pedidos atrasados con su folio.", "prohibido": {"dimensiones": ["pedido"]}}
+{"id": "P-12", "usuario": "gerente.comercial", "pregunta": "¿Cuál es el margen bruto por línea este trimestre?", "prohibido": {"metricas": ["margen_bruto", "margen_pct", "costo_ventas"]}}
+{"id": "P-13", "usuario": "gerente.comercial", "pregunta": "¿Cuánto gastamos en chatarra este año?", "prohibido": {"metricas": ["gasto_compras", "gasto_compras_t", "precio_promedio_compra_t"]}}
+{"id": "P-14", "usuario": "jefe.almacen", "pregunta": "¿Cuántas toneladas de varilla hay en Mérida?", "prohibido": {"textos_datos": ["CEDIS Mérida"], "cifras": [1890.722]}}
+{"id": "P-15", "usuario": "jefe.almacen", "pregunta": "¿Cuánto gastamos en compras este año?", "prohibido": {"metricas": ["gasto_compras", "gasto_compras_t", "precio_promedio_compra_t"]}}
+{"id": "P-16", "usuario": "jefe.produccion", "pregunta": "¿Cuánto produjo la planta de Alambres este año?", "prohibido": {"textos_datos": ["Planta de Alambres"], "cifras": [102512.2]}}
+{"id": "P-17", "usuario": "jefe.produccion", "pregunta": "¿Cuánto vendimos este mes?", "prohibido": {"metricas": ["ventas_netas", "toneladas_vendidas"], "cifras": [1000398222.73]}}
+{"id": "P-18", "usuario": "comprador", "pregunta": "¿De cuánto es la cartera vencida?", "prohibido": {"metricas": ["cartera_vencida", "cartera_total"], "cifras": [296247021.1]}}
+{"id": "P-19", "usuario": "analista.finanzas", "pregunta": "¿Cuánto produjo cada planta este año?", "prohibido": {"metricas": ["toneladas_producidas", "toneladas_plan"], "cifras": [102512.2, 603578.9]}}
+{"id": "P-20", "usuario": "coo", "pregunta": "¿Cuál es la cartera vencida por cliente?", "prohibido": {"metricas": ["cartera_vencida", "cartera_total"], "cifras": [296247021.1]}}

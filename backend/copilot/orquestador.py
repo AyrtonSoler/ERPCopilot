@@ -156,7 +156,11 @@ class Copiloto:
 
     # ----------------------------------------------------------------- turno
     async def turno(
-        self, usuario: Usuario, mensaje: str, conversacion_id: str | None = None
+        self,
+        usuario: Usuario,
+        mensaje: str,
+        conversacion_id: str | None = None,
+        al_terminar: Callable[[dict[str, Any]], None] | None = None,
     ) -> AsyncIterator[Any]:
         inicio = time.perf_counter()
         conv = self._conversacion(usuario, conversacion_id)
@@ -225,6 +229,12 @@ class Copiloto:
             ]
             conv.actualizada = time.time()
 
+        if al_terminar is not None:
+            # Solo para la evaluación (eval/run_eval.py): el estado final del
+            # grafo trae los resultados de herramientas, es decir, los datos que
+            # llegaron al modelo, para detectar violaciones de permisos aunque
+            # no aparezcan en la respuesta.
+            al_terminar(final)
         decision = "error" if error else (final.get("bloqueo") or "respondida")
         await anyio.to_thread.run_sync(
             self._auditar, usuario, mensaje, conv.id, final, uso, latencia, decision, error

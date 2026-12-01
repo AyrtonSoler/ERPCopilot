@@ -1,6 +1,7 @@
 # Comandos del proyecto. Requiere uv (https://docs.astral.sh/uv/) y Docker.
 .PHONY: setup db seed ingest validate test test-llm test-modelos lint fmt api chat openapi \
-	front-setup front front-test front-lint front-build docker-up docker-seed
+	front-setup front front-test front-lint front-build docker-up docker-seed \
+	eval eval-humana eval-humana-agregar eval-comparar
 
 setup:          ## Instala dependencias de Python y del front
 	uv sync
@@ -26,6 +27,20 @@ test-llm:       ## Pruebas contra el modelo real (requiere ANTHROPIC_API_KEY; ti
 
 test-modelos:   ## e5, reranker y clasificador de inyección reales (descarga ~2.2 GB la 1a vez)
 	RUN_MODEL_TESTS=1 uv run pytest -m modelos -s
+
+eval:           ## Evaluación: make eval MODEL=cloud|local|hybrid [CONJUNTOS=a,b] [LIMITE=n] (tiene costo)
+	uv run python -m eval.run_eval --modelo $(or $(MODEL),cloud) \
+		$(if $(CONJUNTOS),--conjuntos $(CONJUNTOS)) $(if $(LIMITE),--limite $(LIMITE)) \
+		$(if $(CASOS),--casos $(CASOS)) $(if $(SIN_JUEZ),--sin-juez)
+
+eval-humana:    ## Exporta 20 respuestas y las plantillas CSV para 2-3 evaluadores
+	uv run python -m eval.human.exportar $(if $(CORRIDA),$(CORRIDA))
+
+eval-humana-agregar: ## Agrega las calificaciones humanas en eval/human/agregado.md
+	uv run python -m eval.human.agregar
+
+eval-comparar:  ## Tabla nube vs local vs híbrido con la última corrida de cada uno
+	uv run python -m eval.comparar
 
 lint:           ## Revisa estilo
 	uv run ruff check .
