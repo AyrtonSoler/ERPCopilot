@@ -11,8 +11,11 @@ import os
 
 import pytest
 
-# Las pruebas no descargan modelos: documentos con embeddings `hash` y sin reranker.
+# Las pruebas no descargan modelos: documentos con embeddings `hash`, sin
+# reranker y sin el clasificador de inyección (las reglas sí corren). Presidio
+# sí corre: su modelo de spaCy es un paquete instalado, no una descarga.
 os.environ.setdefault("RAG_RERANKER", "ninguno")
+os.environ.setdefault("GUARDRAIL_INYECCION_MODELO", "ninguno")
 
 from backend.config import get_settings
 from backend.policy.access import Usuario
@@ -99,3 +102,26 @@ USUARIOS = {
 @pytest.fixture
 def usuarios() -> dict[str, Usuario]:
     return USUARIOS
+
+
+@pytest.fixture
+def restaurar_erp(conn_admin):
+    """Deshace lo que escriban las aprobaciones de una prueba (pedidos, pagos,
+    movimientos de inventario y estatus de facturas), para que el resto de la
+    suite vea los datos sembrados."""
+    tablas = ["pedido_lineas", "pagos", "inventario_movimientos", "pedidos"]
+    conn_admin.rollback()
+    maximos = {
+        t: conn_admin.execute(f"SELECT coalesce(max(id), 0) FROM erp.{t}").fetchone()[0]
+        for t in tablas
+    }
+    estatus = conn_admin.execute("SELECT id, estatus FROM erp.facturas").fetchall()
+    conn_admin.commit()
+    yield
+    conn_admin.rollback()
+    for t in tablas:
+        conn_admin.execute(f"DELETE FROM erp.{t} WHERE id > %s", (maximos[t],))
+    with conn_admin.cursor() as cur:
+        cur.executemany("UPDATE erp.facturas SET estatus = %s WHERE id = %s",
+                        [(e, i) for i, e in estatus])  # fmt: skip
+    conn_admin.commit()

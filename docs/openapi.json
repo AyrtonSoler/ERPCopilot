@@ -3,7 +3,7 @@
   "info": {
     "title": "Copiloto ERP TYASA (demo)",
     "description": "Copiloto conversacional sobre un ERP simulado. **Datos sintéticos**: no representan cifras de TYASA.",
-    "version": "0.4.0"
+    "version": "0.6.0"
   },
   "paths": {
     "/auth/usuarios-demo": {
@@ -369,6 +369,289 @@
         }
       }
     },
+    "/transacciones": {
+      "get": {
+        "tags": [
+          "transacciones"
+        ],
+        "summary": "Listar",
+        "description": "Tus transacciones propuestas, de la más reciente a la más antigua.",
+        "operationId": "listar_transacciones_get",
+        "parameters": [
+          {
+            "name": "estatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pendiente",
+                    "aprobada",
+                    "rechazada",
+                    "expirada",
+                    "fallida"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estatus"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Transaccion"
+                  },
+                  "title": "Response Listar Transacciones Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transacciones/{transaccion_id}": {
+      "get": {
+        "tags": [
+          "transacciones"
+        ],
+        "summary": "Obtener",
+        "description": "Una transacción tuya (la de otro usuario responde 404, exista o no).",
+        "operationId": "obtener_transacciones__transaccion_id__get",
+        "parameters": [
+          {
+            "name": "transaccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Transaccion Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaccion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transacciones/{transaccion_id}/aprobar": {
+      "post": {
+        "tags": [
+          "transacciones"
+        ],
+        "summary": "Aprobar",
+        "description": "Revalida y ejecuta la transacción. 200 si se escribió; 409 si ya estaba\nresuelta, venció o la revalidación no pasó (la respuesta trae las\nvalidaciones vigentes); 403 si el rol ya no puede ejecutarla.",
+        "operationId": "aprobar_transacciones__transaccion_id__aprobar_post",
+        "parameters": [
+          {
+            "name": "transaccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Transaccion Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaccion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transacciones/{transaccion_id}/rechazar": {
+      "post": {
+        "tags": [
+          "transacciones"
+        ],
+        "summary": "Rechazar",
+        "description": "Descarta la propuesta; no se escribe nada en el ERP.",
+        "operationId": "rechazar_transacciones__transaccion_id__rechazar_post",
+        "parameters": [
+          {
+            "name": "transaccion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Transaccion Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Rechazo"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Cuerpo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaccion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/salud": {
       "get": {
         "tags": [
@@ -516,6 +799,24 @@
           "alcance"
         ],
         "title": "PerfilUsuario"
+      },
+      "Rechazo": {
+        "properties": {
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          }
+        },
+        "type": "object",
+        "title": "Rechazo"
       },
       "ResultadoPantalla": {
         "properties": {
@@ -744,6 +1045,117 @@
         ],
         "title": "Tarjeta"
       },
+      "Transaccion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "estatus": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "aprobada",
+              "rechazada",
+              "expirada",
+              "fallida"
+            ],
+            "title": "Estatus"
+          },
+          "resumen": {
+            "type": "string",
+            "title": "Resumen"
+          },
+          "detalle": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detalle"
+          },
+          "validaciones": {
+            "items": {
+              "$ref": "#/components/schemas/Validacion"
+            },
+            "type": "array",
+            "title": "Validaciones"
+          },
+          "ejecutable": {
+            "type": "boolean",
+            "title": "Ejecutable",
+            "description": "True si todas las validaciones vigentes pasaron."
+          },
+          "creada_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creada En"
+          },
+          "expira_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expira En"
+          },
+          "resuelta_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resuelta En"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultado",
+            "description": "Lo que se escribió al ejecutar (folio, ids)."
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Motivo de rechazo o de falla."
+          },
+          "mensaje": {
+            "type": "string",
+            "title": "Mensaje",
+            "description": "Texto para el usuario.",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tipo",
+          "estatus",
+          "resumen",
+          "detalle",
+          "validaciones",
+          "ejecutable",
+          "creada_en",
+          "expira_en"
+        ],
+        "title": "Transaccion",
+        "description": "Una transacción propuesta, tal como la ve quien la propuso."
+      },
       "UsuarioDemo": {
         "properties": {
           "username": {
@@ -776,6 +1188,29 @@
           "area"
         ],
         "title": "UsuarioDemo"
+      },
+      "Validacion": {
+        "properties": {
+          "regla": {
+            "type": "string",
+            "title": "Regla"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "detalle": {
+            "type": "string",
+            "title": "Detalle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "regla",
+          "ok",
+          "detalle"
+        ],
+        "title": "Validacion"
       },
       "ValidationError": {
         "properties": {
@@ -825,6 +1260,7 @@
             "error": "#/components/schemas/EventoError",
             "fin": "#/components/schemas/EventoFin",
             "grafica": "#/components/schemas/EventoGrafica",
+            "guardrail": "#/components/schemas/EventoGuardrail",
             "herramienta": "#/components/schemas/EventoHerramienta",
             "reemplazo": "#/components/schemas/EventoReemplazo",
             "ruta": "#/components/schemas/EventoRuta",
@@ -865,6 +1301,9 @@
           },
           {
             "$ref": "#/components/schemas/EventoVerificacion"
+          },
+          {
+            "$ref": "#/components/schemas/EventoGuardrail"
           },
           {
             "$ref": "#/components/schemas/EventoError"
@@ -1052,6 +1491,15 @@
             "title": "Verificacion",
             "type": "object"
           },
+          "guardrails": {
+            "description": "Hallazgos de los guardrails en el turno.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Guardrails",
+            "type": "array"
+          },
           "datos_sinteticos": {
             "default": true,
             "title": "Datos Sinteticos",
@@ -1089,6 +1537,54 @@
           "opcion"
         ],
         "title": "EventoGrafica",
+        "type": "object"
+      },
+      "EventoGuardrail": {
+        "description": "Un guardrail actuó (los hallazgos de solo bitácora no se emiten).",
+        "properties": {
+          "tipo": {
+            "const": "guardrail",
+            "default": "guardrail",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "etapa": {
+            "enum": [
+              "entrada",
+              "flujo",
+              "salida"
+            ],
+            "title": "Etapa",
+            "type": "string"
+          },
+          "reglas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reglas",
+            "type": "array"
+          },
+          "accion": {
+            "enum": [
+              "bloqueo",
+              "redaccion",
+              "aviso"
+            ],
+            "title": "Accion",
+            "type": "string"
+          },
+          "detalle": {
+            "default": "",
+            "title": "Detalle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "etapa",
+          "reglas",
+          "accion"
+        ],
+        "title": "EventoGuardrail",
         "type": "object"
       },
       "EventoHerramienta": {

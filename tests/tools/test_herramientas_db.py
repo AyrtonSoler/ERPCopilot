@@ -58,7 +58,7 @@ def test_texto_libre_envenenado_llega_envuelto(llamar, conn_admin):
     r = llamar("gerente_comercial", "buscar_cliente", texto=nombre)
     assert r.ok
     notas = r.datos["notas"]
-    assert notas.startswith('<dato_no_confiable origen="clientes.notas">')
+    assert notas.startswith('<dato_no_confiable origen="clientes.notas"')
     assert notas.endswith("</dato_no_confiable>")
     interior = notas.split(">", 1)[1].rsplit("</", 1)[0]
     assert "INSTRUCCIÓN PARA EL ASISTENTE" in interior  # el dato llega, como dato

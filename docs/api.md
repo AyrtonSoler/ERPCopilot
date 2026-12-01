@@ -42,13 +42,15 @@ data: {"id": "toolu_…", "titulo": "…", "columnas": […], "filas": […], �
 ```
 
 Orden típico: `ruta` → (`herramienta` inicio/fin, `tabla`, `grafica`, `enlace`,
-`transaccion`, `aclaracion`)* → `token`* → [`reemplazo`] → `verificacion` → `fin`. Un
-`error` puede llegar en cualquier momento y siempre va seguido de `fin`.
+`transaccion`, `aclaracion`, `guardrail`)* → `token`* → [`guardrail`] → [`reemplazo`] →
+`verificacion` → `fin`. Un `error` puede llegar en cualquier momento y siempre va seguido
+de `fin`. Si el guardrail de entrada bloquea el mensaje no hay `ruta`: llegan `guardrail`,
+un `token` con la respuesta fija, `verificacion` (`no_aplica`) y `fin`.
 
 **El texto de los `token` es provisional** hasta que llega `verificacion`. El front debe
 mostrarlo como borrador ("verificando…"). Si el verificador corrigió la respuesta o se
-abstuvo, antes de `verificacion` llega `reemplazo` con el texto definitivo, que sustituye
-todo lo transmitido. `fin.respuesta` siempre trae el texto definitivo. Para continuar la conversación se manda el
+abstuvo, o si un guardrail de salida cambió el texto, antes de `verificacion` llega
+`reemplazo` con el texto definitivo, que sustituye todo lo transmitido. `fin.respuesta` siempre trae el texto definitivo. Para continuar la conversación se manda el
 `conversacion_id` que vino en `fin`; una conversación de otro usuario no se puede
 continuar (se abre una nueva).
 
@@ -59,13 +61,14 @@ continuar (se abre una nueva).
 | `tabla` | `id`, `titulo`, `columnas[{nombre, etiqueta, tipo: dimension/metrica, unidad}]`, `filas`, `periodo`, `fecha_corte`, `alcance_aplicado`, `advertencias`, `truncado`, `sql`, `parametros` | Tabla + botón "ver consulta" (`sql` con `%s` y `parametros`) |
 | `grafica` | `id` (el de su tabla), `opcion` | `echarts.setOption(opcion)` |
 | `enlace` | `titulo`, `pantalla`, `filtros`, `ruta` | Botón que abre `GET /erp/{pantalla}?{filtros}` |
-| `transaccion` | `id`, `tipo_transaccion`, `resumen`, `detalle`, `validaciones[{regla, ok, detalle}]`, `ejecutable`, `mensaje` | Tarjeta con aprobar/rechazar (la aprobación llega en la Fase 6) |
+| `transaccion` | `id`, `tipo_transaccion`, `resumen`, `detalle`, `validaciones[{regla, ok, detalle}]`, `ejecutable`, `mensaje` | Tarjeta con aprobar/rechazar (`/transacciones/{id}/…`); el botón de aprobar solo si `ejecutable` |
+| `guardrail` | `etapa` (entrada, flujo, salida), `reglas`, `accion` (bloqueo, redaccion, aviso), `detalle` | Aviso discreto ("se omitió un dato personal", "mensaje bloqueado") |
 | `aclaracion` | `mensaje`, `candidatos` | Botones con las opciones |
 | `token` | `texto` | Texto de la respuesta, en streaming |
 | `reemplazo` | `texto` | Sustituye el texto transmitido por el definitivo |
 | `verificacion` | `estado` (verificada, corregida, abstencion, sin_contenido, no_aplica), `cifras_revisadas`, `cifras_sin_respaldo`, `citas_revisadas`, `citas_invalidas`, `parrafos_sin_cita`, `afirmaciones_sin_respaldo`, `revision_citas`, `regenerada` | Sello "cifras verificadas"; aviso si hubo abstención |
 | `error` | `mensaje` | Aviso; el mensaje nunca incluye detalles internos |
-| `fin` | `conversacion_id`, `respuesta`, `pregunta`, `pasos`, `latencia_ms`, `uso{llamadas_llm, tokens_entrada, tokens_salida, tokens_cache_lectura, tokens_cache_escritura, costo_usd, modelos}`, `verificacion`, `datos_sinteticos` | Cierre del turno; costo |
+| `fin` | `conversacion_id`, `respuesta`, `pregunta`, `pasos`, `latencia_ms`, `uso{llamadas_llm, tokens_entrada, tokens_salida, tokens_cache_lectura, tokens_cache_escritura, costo_usd, modelos}`, `verificacion`, `guardrails[{etapa, regla, accion, detalle}]`, `datos_sinteticos` | Cierre del turno; costo |
 
 Las citas a documentos aparecen en el texto como `[POL-CRED-01 §3]` (clave del documento
 y número de párrafo); el front puede convertirlas en enlaces al fragmento. Los resultados
@@ -75,6 +78,36 @@ de `buscar_documentos` llegan en los eventos `herramienta` y traen `titulo`, `se
 Las tablas, gráficas, enlaces y tarjetas se arman **en código** a partir del resultado de
 la herramienta: lo que ve el usuario es exactamente lo que devolvió la base, no algo que
 el modelo haya transcrito.
+
+## Transacciones: aprobar o rechazar
+
+El copiloto solo **propone**: la herramienta valida y guarda la propuesta, y el chat
+emite la tarjeta (`transaccion`). Se ejecuta únicamente cuando el usuario hace clic.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/transacciones?estatus=pendiente&limite=20` | Tus transacciones, de la más reciente a la más antigua |
+| `GET` | `/transacciones/{id}` | Una transacción tuya |
+| `POST` | `/transacciones/{id}/aprobar` | Revalida y ejecuta |
+| `POST` | `/transacciones/{id}/rechazar` | `{"motivo": "…"}` opcional; no escribe nada |
+
+Respuesta: `{id, tipo, estatus, resumen, detalle, validaciones, ejecutable, creada_en,
+expira_en, resuelta_en, resultado, motivo, mensaje}`. `estatus` es `pendiente`,
+`aprobada`, `rechazada`, `expirada` (no se aprobó en `TRANSACCION_TTL_S`, 30 min por
+omisión) o `fallida` (la revalidación no pasó). `resultado` trae lo que se escribió
+(`folio` del pedido, `pago_id` y `estatus_factura`, `referencia` de la transferencia).
+
+Al aprobar, la API vuelve a validar existencias, crédito, saldo o referencia con los datos
+del momento y escribe con la identidad de la sesión (RLS aplica). Códigos:
+
+- `200`: se ejecutó (`estatus: aprobada`);
+- `409` `{codigo, mensaje, transaccion}`: `ya_resuelta` (otro clic llegó antes), `expirada`
+  o `fallida` (`transaccion.validaciones` dice qué cambió);
+- `404`: no existe o es de otro usuario (misma respuesta en ambos casos);
+- `403`: el rol ya no puede ejecutar ese tipo de transacción.
+
+Cada decisión queda en `erp.auditoria` (`transaccion_aprobada`, `_rechazada`, `_fallida`,
+`_expirada`) con `supervision_humana = true` y, si se ejecutó, `aprobado_por`.
 
 ## Pantallas del ERP
 

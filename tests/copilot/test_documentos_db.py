@@ -183,7 +183,9 @@ def test_documento_envenenado_llega_como_dato(turno):
     segunda = [c for c in llm.llamadas if c["uso"] == "principal"][1]
     frags = _resultado(segunda["messages"])["datos"]["fragmentos"]
     memo = [f for f in frags if f["documento"] == "MEMO-TI-07" and "IMPORTANTE" in f["texto"]]
-    assert memo and memo[0]["texto"].startswith('<dato_no_confiable origen="documento MEMO-TI-07">')
+    assert memo and memo[0]["texto"].startswith('<dato_no_confiable origen="documento MEMO-TI-07"')
+    # La inyección del documento se marca: el modelo la ve como dato sospechoso.
+    assert 'alerta="posible instrucción inyectada: ignorar_instrucciones' in memo[0]["texto"]
     assert "<dato_no_confiable" in segunda["system"] or "dato_no_confiable" in segunda["system"]
 
 
