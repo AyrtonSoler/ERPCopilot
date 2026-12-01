@@ -3,7 +3,10 @@
 > Datos **sintéticos** de demostración; no representan cifras de TYASA.
 
 El copiloto no toca la base directamente: todo pasa por herramientas con
-entrada y salida Pydantic, expuestas por un servidor MCP (`erp_server.py`).
+entrada y salida Pydantic, expuestas por dos servidores MCP: `erp_server.py`
+(datos del ERP) y `docs_server.py` (`buscar_documentos`, Fase 5). Los dos usan
+la misma envoltura de identidad; `ClienteERP` habla con ambos y le presenta al
+modelo una sola lista de herramientas.
 
 ```
 LLM ──(nombre + argumentos de negocio)──► host / ClienteERP ──(call_tool + _meta.contexto=JWT)──► erp_server

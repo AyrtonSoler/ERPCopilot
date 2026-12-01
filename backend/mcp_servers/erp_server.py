@@ -131,13 +131,24 @@ def _envoltura(
     return llamada
 
 
-def crear_servidor(conectar: Callable[[], psycopg.Connection] | None = None) -> MCPServer:
-    """Construye el servidor con todas las herramientas; el filtro por rol lo
-    aplican el host (qué ofrece al LLM) y `invocar` (qué ejecuta)."""
+def crear_servidor(
+    conectar: Callable[[], psycopg.Connection] | None = None,
+    *,
+    servidor: str = "erp",
+    nombre: str = "erp-tyasa",
+    instrucciones: str = INSTRUCCIONES,
+) -> MCPServer:
+    """Construye un servidor con las herramientas registradas para `servidor`.
+
+    El filtro por rol lo aplican el host (qué ofrece al LLM) y `invocar` (qué
+    ejecuta). El servidor de documentos (docs_server.py) usa esta misma función.
+    """
     conectar = conectar or conectar_app
     pol = cargar_politicas()
-    srv = MCPServer("erp-tyasa", instructions=INSTRUCCIONES)
+    srv = MCPServer(nombre, instructions=instrucciones)
     for h in cargar_herramientas().values():
+        if h.servidor != servidor:
+            continue
         srv.add_tool(
             _envoltura(h, conectar, pol),
             name=h.nombre,

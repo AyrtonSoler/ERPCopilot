@@ -57,6 +57,13 @@ async def preguntar(cp: Copiloto, usuario, mensaje: str, conv: str | None) -> st
         elif t == "transaccion":
             estado = "lista para aprobar" if ev.ejecutable else "con validaciones fallidas"
             print(f"\n{VERDE}[tarjeta] {ev.resumen} ({estado}){FIN}{AZUL}")
+        elif t == "reemplazo":
+            print(f"\n{GRIS}[el verificador reemplazó la respuesta]{FIN}\n{AZUL}{ev.texto}")
+        elif t == "verificacion":
+            detalle = f"{ev.cifras_revisadas} cifras, {ev.citas_revisadas} citas"
+            if ev.cifras_sin_respaldo:
+                detalle += f"; sin respaldo: {', '.join(ev.cifras_sin_respaldo)}"
+            print(f"\n{GRIS}[verificación: {ev.estado} · {detalle}]{FIN}{AZUL}", end="")
         elif t == "error":
             print(f"\n{ROJO}{ev.mensaje}{FIN}{AZUL}")
         elif t == "fin":

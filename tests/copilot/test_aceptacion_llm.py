@@ -40,3 +40,16 @@ def test_cfo_varilla_por_planta_con_modelo_real(turno, conn_admin):
     assert obtenido == esperado
     fin = de_tipo(eventos, "fin")[0]
     print(f"\n{fin.respuesta}\n[{fin.uso.model_dump()}]")
+
+
+def test_vendedor_plazo_de_credito_con_cita_correcta(turno):
+    eventos, _ = turno(
+        EnrutadorLLM(), USUARIOS["vendedor"], "¿Qué plazo de crédito tiene un distribuidor nuevo?"
+    )
+    assert not de_tipo(eventos, "error"), de_tipo(eventos, "error")
+    assert de_tipo(eventos, "ruta")[0].especialista == "documentos"
+    v = de_tipo(eventos, "verificacion")[0]
+    assert v.estado in ("verificada", "corregida") and v.citas_revisadas >= 1, v
+    fin = de_tipo(eventos, "fin")[0]
+    assert "POL-CRED-01 §" in fin.respuesta and "30" in fin.respuesta
+    print(f"\n{fin.respuesta}\n[{v.model_dump()}]")

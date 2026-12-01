@@ -15,6 +15,7 @@ mensaje ─▶ guardrails_entrada ─▶ supervisor ─▶ analista | navegacion
 | `orquestador.py` | Un turno: sesión MCP con identidad firmada, streaming de eventos, historial, auditoría |
 | `eventos.py` | Contrato de eventos con el front (ver `docs/api.md`) |
 | `visual.py` | Tablas, gráficas ECharts, enlaces y tarjetas armadas en código desde los resultados |
+| `verifier.py` | Verificador de cifras y citas: extracción, respaldo con tolerancia, abstención |
 | `audit.py` | Registro del turno en `erp.auditoria` (campos M8.3) |
 | `cli.py` | `make chat USUARIO=vendedor` |
 
@@ -34,6 +35,39 @@ vacío o de más de 4000 caracteres se contestan con un mensaje fijo.
 ×1.7 para `plan`). En la última vuelta se llama al modelo con `tool_choice: none` para que
 redacte con lo que ya tiene. Las respuestas cortadas (`max_tokens`) o rechazadas
 (`refusal`) nunca ejecutan herramientas.
+
+## Verificador
+
+Cada respuesta pasa por `verificador` antes de cerrarse el turno:
+
+1. **Cifras.** Se extraen los números de la respuesta en formato mexicano ("3,645.1 t",
+   "$73.6 millones", "35 mil", "15.3 %", "-29.1 %"). No cuentan fechas, años sueltos,
+   folios, claves, SKU, fracciones de pulgada ni los enteros 0, 1 y 2. Cada cifra debe
+   coincidir, con tolerancia de media unidad en el último dígito escrito, con un valor de
+   los resultados de herramientas del turno o con un derivado directo de ellos: diferencias,
+   variaciones y participaciones porcentuales entre valores de la misma métrica (o de la
+   misma fila), sumas, promedios y conteos. Las cifras que escribió el usuario también
+   cuentan.
+2. **Citas.** Cada `[CLAVE §n]` debe ser un fragmento que `buscar_documentos` devolvió en
+   el turno. En preguntas informativas, cada párrafo con contenido lleva cita.
+3. **Respaldo de lo citado.** El modelo rápido, con salida estructurada, revisa si cada
+   párrafo citado está sostenido por sus fragmentos (verificación post-generación tipo
+   NLI). Si esa llamada falla, se registra `revision_citas: no_disponible` y quedan las
+   revisiones 1 y 2.
+
+Si algo falla, se pide al especialista **una** reescritura (sin herramientas, con la lista
+de problemas). Si la reescritura tampoco tiene respaldo, el copiloto **se abstiene**: marca
+cada cifra no confirmada como `[cifra no confirmada]`, retira los párrafos sin respaldo
+documental y dice qué no pudo confirmar. Las tablas y gráficas no pasan por aquí: salen
+directo de la base.
+
+El resultado va en el evento `verificacion`, en `fin.verificacion` y en la auditoría del
+turno.
+
+**Límites conocidos.** El verificador comprueba que una cifra *exista* en los datos del
+turno, no que se use en el contexto correcto: "vendimos 40,132.4 t" pasaría aunque esa
+cifra fuera producción. El chequeo NLI de citas mitiga esto en documentos; en cifras lo
+mitigan los prompts y la evaluación de la Fase 8.
 
 ## Robustez de la capa LLM
 
