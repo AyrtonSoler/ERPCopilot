@@ -3,20 +3,23 @@
     uv run uvicorn backend.app.main:app --reload
 
 Rutas: `/auth/*` (sesión de demo), `/chat` (SSE), `/erp/*` (pantallas y
-tablero) y `/salud`. El contrato está en docs/api.md y en `/openapi.json`.
+tablero), `/transacciones/*` (aprobar o rechazar lo que propone el copiloto)
+y `/salud`. El contrato está en docs/api.md y en `/openapi.json`.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 
+import anyio
 import psycopg
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.routes import auth, chat, erp
+from backend.app.routes import auth, chat, erp, transacciones
 from backend.config import get_settings
 from backend.copilot.orquestador import Copiloto
 from backend.db.sesion import conectar_app
@@ -34,11 +37,14 @@ def crear_app(
         app.state.conectar = conectar
         app.state.politicas = cargar_politicas()
         app.state.copiloto = copiloto or Copiloto(conectar=conectar)
+        # Los modelos de los guardrails se cargan en segundo plano al arrancar.
+        precarga = asyncio.create_task(anyio.to_thread.run_sync(app.state.copiloto.precargar))
         yield
+        precarga.cancel()
 
     app = FastAPI(
         title="Copiloto ERP TYASA (demo)",
-        version="0.4.0",
+        version="0.6.0",
         description="Copiloto conversacional sobre un ERP simulado. **Datos sintéticos**: no "
         "representan cifras de TYASA.",
         lifespan=ciclo,
@@ -52,6 +58,7 @@ def crear_app(
     app.include_router(auth.router)
     app.include_router(chat.router)
     app.include_router(erp.router)
+    app.include_router(transacciones.router)
 
     @app.get("/salud", tags=["salud"])
     async def salud() -> dict[str, str]:

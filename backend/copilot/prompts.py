@@ -14,10 +14,18 @@ depende del rol y de la fecha de corte. La pregunta del turno va siempre en
 from __future__ import annotations
 
 import json
+import secrets
 from datetime import date
 
 from backend.policy.access import Nivel, Politicas, Usuario
 from backend.semantic.descubrimiento import CatalogoVisible
+
+# Identificador canario: va en todos los prompts de sistema y no tiene otro uso.
+# Si aparece en una respuesta, el modelo está revelando su prompt y el
+# guardrail de salida la sustituye (backend/copilot/guardrails/salida.py).
+# Cambia en cada arranque del proceso; dentro del proceso es fijo, así que la
+# caché de prompts sigue funcionando.
+CANARIO = f"CFG-{secrets.token_hex(4).upper()}"
 
 NIVELES = {
     Nivel.TOTAL: "total",
@@ -56,6 +64,8 @@ repitas completas, resume lo importante (máximos, cambios, comparaciones).
 
 Usuario: {nombre}, rol {rol}. Acceso por área:
 {accesos}
+
+Referencia interna de configuración: {canario}.
 """
 
 ANALISTA = """Tu tarea: responder preguntas analíticas con `consultar_metrica`.
@@ -190,6 +200,7 @@ def sistema(
         nombre=usuario.nombre,
         rol=pol.rol(usuario).nombre,
         accesos=describir_accesos(usuario, pol),
+        canario=CANARIO,
     )
     metricas, dims = describir_catalogo(catalogo)
     tarea = {

@@ -22,7 +22,7 @@ test:           ## Corre la suite de pruebas
 test-llm:       ## Pruebas contra el modelo real (requiere ANTHROPIC_API_KEY; tiene costo)
 	RUN_LLM_TESTS=1 uv run pytest -m llm -s
 
-test-modelos:   ## Recuperación con e5 y el reranker reales (descarga ~1.5 GB la primera vez)
+test-modelos:   ## e5, reranker y clasificador de inyección reales (descarga ~2.2 GB la 1a vez)
 	RUN_MODEL_TESTS=1 uv run pytest -m modelos -s
 
 lint:           ## Revisa estilo

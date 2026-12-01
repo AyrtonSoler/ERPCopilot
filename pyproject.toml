@@ -20,6 +20,8 @@ dependencies = [
     "uvicorn[standard]>=0.55.0",
     "sentence-transformers>=5.1",
     "torch>=2.15.0",
+    "presidio-analyzer>=2.2.366",
+    "es-core-news-md",
 ]
 
 [dependency-groups]
@@ -57,6 +59,7 @@ select = ["E", "F", "I", "B", "UP"]
 # paquete de PyPI ya es de CPU.
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+es-core-news-md = { url = "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl" }
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

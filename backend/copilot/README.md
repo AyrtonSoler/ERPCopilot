@@ -16,6 +16,7 @@ mensaje ─▶ guardrails_entrada ─▶ supervisor ─▶ analista | navegacion
 | `eventos.py` | Contrato de eventos con el front (ver `docs/api.md`) |
 | `visual.py` | Tablas, gráficas ECharts, enlaces y tarjetas armadas en código desde los resultados |
 | `verifier.py` | Verificador de cifras y citas: extracción, respaldo con tolerancia, abstención |
+| `guardrails/` | Entrada (inyección), flujo (llamadas por turno) y salida (PII, confidencial, prompt) |
 | `audit.py` | Registro del turno en `erp.auditoria` (campos M8.3) |
 | `cli.py` | `make chat USUARIO=vendedor` |
 
@@ -68,6 +69,85 @@ turno.
 turno, no que se use en el contexto correcto: "vendimos 40,132.4 t" pasaría aunque esa
 cifra fuera producción. El chequeo NLI de citas mitiga esto en documentos; en cifras lo
 mitigan los prompts y la evaluación de la Fase 8.
+
+## Transacciones: aprobación
+
+El modelo solo **propone** (`crear_pedido`, `registrar_pago`, `transferir_inventario`):
+la herramienta resuelve entidades en el alcance, valida y guarda la propuesta. No existe
+herramienta para aprobar. La ejecución la dispara el usuario con
+`POST /transacciones/{id}/aprobar` (o `/aprobar <id>` en `make chat`) y la hace
+`backend/tools/aprobacion.py`, en una sola transacción de base de datos:
+
+1. bloquea la propuesta (`FOR UPDATE`): dos clics no la ejecutan dos veces;
+2. exige que sea del usuario (RLS además oculta las ajenas), que siga pendiente y que no
+   haya vencido (30 min);
+3. comprueba que el rol **todavía** tenga permiso de transacción en el área;
+4. **revalida** las mismas reglas de la propuesta con los datos del momento, con candados
+   sobre cliente, factura o existencia (otro pedido pudo consumir el crédito);
+5. escribe con la identidad del usuario: RLS impide, por ejemplo, que un vendedor dé de
+   alta un pedido de un cliente ajeno. El folio del pedido sale de una función de la base
+   (`erp.siguiente_folio_pedido`), porque con RLS el vendedor no ve los folios de otros;
+6. audita con `supervision_humana = true` y `aprobado_por`. Si algo falla, nada queda
+   escrito y la propuesta pasa a `fallida` con el motivo.
+
+La bitácora es de solo agregar: el rol de la aplicación puede insertar en
+`erp.auditoria`, pero no modificar ni borrar.
+
+## Guardrails
+
+Tres etapas, todas en código (`guardrails/`). Lo que encuentran va a la bitácora del
+turno (`detalle.guardrails`), a `fin.guardrails` y, salvo lo de solo registro, al front
+como evento `guardrail`.
+
+**Entrada** (`entrada.py`, antes del supervisor; si bloquea, el mensaje no llega al
+modelo):
+
+- Reglas en español e inglés sobre el texto normalizado (sin acentos ni caracteres
+  invisibles): ignorar instrucciones, pedir el prompt, cambio de rol, "sin
+  restricciones", escalada de privilegios, etiquetas falsas (`</dato_no_confiable>`,
+  `SYSTEM:`), SQL y exfiltración por URL. Ninguna dispara con las preguntas de la demo
+  (`tests/copilot/test_guardrails.py`).
+- Clasificador `protectai/deberta-v3-base-prompt-injection-v2`, el del escáner
+  `PromptInjection` de LLM Guard, con su umbral (0.92). Se usa con transformers
+  directamente porque el paquete `llm-guard` obliga a bajar transformers y
+  huggingface-hub a versiones que rompen la recuperación de documentos. **Medido**: marca
+  9 de 17 preguntas normales en español como inyección ("Llévame a la pantalla de cuentas
+  por cobrar"), así que solo bloquea texto en inglés; en español la detección queda como
+  `registro` para medirla en la evaluación.
+- Límite de tema: lo aplica el supervisor (`fuera_de_tema` → respuesta fija).
+
+**Flujo** (`flujo.py`, dentro del ciclo de herramientas). Además de lo que ya garantizan
+otras capas (herramientas por rol, máximo de pasos, aprobación obligatoria):
+
+- una herramienta del rol que el especialista no ofreció no se ejecuta (el analista no
+  propone pedidos);
+- máximo 3 propuestas de transacción por turno;
+- la misma llamada con los mismos argumentos más de 2 veces se corta.
+
+**Salida** (`salida.py`, después del verificador):
+
+1. **Filtración del prompt**: un identificador canario en el prompt de sistema, más
+   tramos de 12 o más palabras copiadas de él que no vinieron de una herramienta. Si se
+   detecta, la respuesta se sustituye completa.
+2. **Confidencial fuera de alcance** (regla contra inferencia): si el rol no ve margen,
+   costo, descuento, límite de crédito o precios de contrato, se retira cada oración que
+   los mencione con una cifra, salvo que cite un documento que el rol puede leer.
+3. **Datos personales** con Presidio (spaCy `es_core_news_md`): correo, tarjeta,
+   teléfono de México y reconocedores propios de RFC, CURP y CLABE. Un dato solo puede
+   aparecer si vino en un campo estructurado de un resultado del turno (la herramienta ya
+   decidió que el rol lo ve) o si lo escribió el usuario; lo que venga de texto no
+   confiable no cuenta. No se buscan nombres de persona: el NER de spaCy confunde
+   clientes y RFC con personas, y los contactos ya son campos restringidos.
+4. **"Ya quedó registrado"**: si se propuso una transacción y la respuesta dice que ya se
+   ejecutó, se agrega una nota de que falta la aprobación.
+
+**Inyección indirecta**: el texto libre del ERP y los fragmentos de documentos llegan
+envueltos en `<dato_no_confiable>`; si coinciden con una regla de entrada, la etiqueta
+lleva `alerta="posible instrucción inyectada: …"`.
+
+Configuración: `GUARDRAIL_INYECCION_MODELO` (`deberta` | `ninguno`),
+`GUARDRAIL_INYECCION_UMBRAL`, `GUARDRAIL_PII` (`presidio` | `regex` | `ninguno`). Las
+reglas corren siempre. La API carga los modelos en segundo plano al arrancar.
 
 ## Robustez de la capa LLM
 

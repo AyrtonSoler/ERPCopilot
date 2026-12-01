@@ -1,20 +1,30 @@
-"""Propuestas de transacción: se validan y se guardan, **nunca se ejecutan aquí**.
+"""Propuestas de transacción y registro de sus ejecutores.
 
-El LLM propone un objeto Pydantic; el código resuelve entidades dentro del
-alcance y valida reglas de negocio (existencias, crédito, saldos, rangos). El
-resultado se guarda en `erp.transacciones_pendientes` con estatus `pendiente`
-y se registra en la bitácora. La ejecución ocurre solo cuando el usuario
-aprueba la tarjeta en la interfaz (Fase 6); no existe herramienta para aprobar.
+Proponer (herramienta que llama el LLM): el código resuelve entidades dentro
+del alcance, arma lo que se escribirá (`payload`) y valida reglas de negocio
+(existencias, crédito, saldos, rangos). Se guarda en
+`erp.transacciones_pendientes` con estatus `pendiente` y se audita. **Nada se
+escribe en el ERP aquí.**
+
+Ejecutar: solo `backend/tools/aprobacion.py`, cuando el usuario aprueba la
+tarjeta (`POST /transacciones/{id}/aprobar`). Cada tipo registra con
+`@ejecutor` dos funciones: `validar` (las mismas reglas de la propuesta,
+reevaluadas con los datos del momento) y `ejecutar` (las escrituras). No hay
+herramienta para aprobar: el modelo no puede ejecutar nada.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
+import psycopg
 from pydantic import BaseModel, Field
 
 from backend.db import auditoria
+from backend.policy.access import Politicas, Usuario
 from backend.tools.base import Contexto
 
 
@@ -48,12 +58,15 @@ def registrar_propuesta(
     """Guarda la propuesta (dentro de la transacción abierta) y la audita."""
     ejecutable = all(v.ok for v in validaciones)
     tid = ctx.conn.execute(
-        """INSERT INTO erp.transacciones_pendientes (usuario_id, tipo, payload, validaciones)
-           VALUES (%s, %s, %s, %s) RETURNING id""",
+        """INSERT INTO erp.transacciones_pendientes
+               (usuario_id, tipo, payload, resumen, detalle, validaciones)
+           VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
         (
             ctx.usuario.id,
             tipo,
             json.dumps(payload, ensure_ascii=False, default=str),
+            resumen,
+            json.dumps(detalle, ensure_ascii=False, default=str),
             json.dumps([v.model_dump() for v in validaciones], ensure_ascii=False),
         ),
     ).fetchone()[0]
@@ -82,3 +95,45 @@ def registrar_propuesta(
         ejecutable=ejecutable,
         mensaje=mensaje,
     )
+
+
+# --------------------------------------------------------------------- ejecución
+Validador = Callable[[psycopg.Connection, Usuario, Politicas, dict[str, Any]], list[Validacion]]
+Escritor = Callable[[psycopg.Connection, Usuario, dict[str, Any], str], dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class Ejecutor:
+    """Cómo revalidar y ejecutar un tipo de transacción aprobada.
+
+    `validar(conn, usuario, politicas, payload)` corre dentro de la transacción
+    de ejecución, con la identidad declarada (RLS) y los candados tomados.
+    `ejecutar(conn, usuario, payload, transaccion_id)` hace las escrituras y
+    regresa lo que se escribió (folio, ids) para la respuesta y la bitácora.
+    """
+
+    tipo: str
+    area: str
+    validar: Validador
+    ejecutar: Escritor
+
+
+EJECUTORES: dict[str, Ejecutor] = {}
+
+
+def ejecutor(tipo: str, *, area: str, validar: Validador) -> Callable[[Escritor], Escritor]:
+    """Registra la función que escribe una transacción aprobada de `tipo`."""
+
+    def registrar(fn: Escritor) -> Escritor:
+        if tipo in EJECUTORES:
+            raise ValueError(f"ejecutor duplicado: {tipo}")
+        EJECUTORES[tipo] = Ejecutor(tipo, area, validar, fn)
+        return fn
+
+    return registrar
+
+
+def candado(conn: psycopg.Connection, *partes: object) -> None:
+    """Candado de la transacción sobre una entidad (cliente, factura, existencia)
+    para que dos aprobaciones simultáneas no validen contra el mismo saldo."""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (":".join(map(str, partes)),))

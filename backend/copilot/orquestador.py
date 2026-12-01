@@ -31,6 +31,8 @@ from mcp.server.mcpserver import MCPServer
 from backend.copilot import audit, prompts
 from backend.copilot.eventos import EventoError, EventoFin, UsoTurno
 from backend.copilot.graph import Dependencias, construir_grafo
+from backend.copilot.guardrails.entrada import obtener_detector
+from backend.copilot.guardrails.salida import obtener_detector_pii
 from backend.copilot.llm import EnrutadorLLM, LLMNoDisponible
 from backend.db.sesion import conectar_app
 from backend.mcp_servers.cliente import ClienteERP
@@ -110,11 +112,21 @@ class Copiloto:
         self.servidor = servidor or crear_servidor(conectar)
         self.servidor_documentos = servidor_documentos or crear_servidor_documentos(conectar)
         self.politicas = politicas or cargar_politicas()
-        self.max_pasos = max_pasos or get_settings().max_pasos_turno
+        cfg = get_settings()
+        self.max_pasos = max_pasos or cfg.max_pasos_turno
+        self.guardrail_inyeccion = cfg.guardrail_inyeccion_modelo
+        self.umbral_inyeccion = cfg.guardrail_inyeccion_umbral
+        self.guardrail_pii = cfg.guardrail_pii
         self.conversaciones: dict[str, Conversacion] = {}
         self._corte: date | None = None
 
     # ----------------------------------------------------------------- apoyo
+    def precargar(self) -> None:
+        """Carga los modelos de los guardrails (clasificador de inyección y
+        Presidio) para que el primer turno no espere. La API lo llama al arrancar."""
+        obtener_detector(self.guardrail_inyeccion)
+        obtener_detector_pii(self.guardrail_pii)
+
     def _fecha_corte(self) -> date:
         if self._corte is None:
             with self.conectar() as conn:
@@ -160,6 +172,10 @@ class Copiloto:
             nonlocal final, error
             try:
                 sistema = await anyio.to_thread.run_sync(self._sistemas, usuario)
+                detector = await anyio.to_thread.run_sync(
+                    obtener_detector, self.guardrail_inyeccion
+                )
+                pii = await anyio.to_thread.run_sync(obtener_detector_pii, self.guardrail_pii)
                 async with (
                     Client(self.servidor) as cliente_erp,
                     Client(self.servidor_documentos) as cliente_docs,
@@ -169,6 +185,9 @@ class Copiloto:
                         erp=ClienteERP([cliente_erp, cliente_docs], usuario, self.politicas),
                         sistema=sistema,
                         max_pasos=self.max_pasos,
+                        detector_inyeccion=detector,
+                        umbral_inyeccion=self.umbral_inyeccion,
+                        detector_pii=pii,
                     )
                     entrada = {
                         "mensaje": mensaje,
@@ -218,6 +237,7 @@ class Copiloto:
             latencia_ms=latencia,
             uso=uso,
             verificacion=final.get("verificacion", {}),
+            guardrails=final.get("guardrails", []),
         )
 
     def _auditar(self, usuario, mensaje, conv_id, final, uso, latencia, decision, error) -> None:
@@ -237,6 +257,7 @@ class Copiloto:
                     decision=decision,
                     justificacion=error or final.get("razon"),
                     verificacion=final.get("verificacion"),
+                    guardrails=final.get("guardrails"),
                 )
         except psycopg.Error:
             log.exception("no se pudo abrir conexión para auditar")

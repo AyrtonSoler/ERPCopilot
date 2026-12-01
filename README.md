@@ -22,6 +22,7 @@ make setup
 make db
 make seed      # datos sintéticos con semilla fija + validaciones
 make ingest    # documentos del RAG (descarga e5 y el reranker la 1a vez, ~1.5 GB)
+make chat      # copiloto en la terminal; /pendientes y /aprobar <id> resuelven tarjetas
 make test
 ```
 
