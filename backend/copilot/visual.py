@@ -7,21 +7,34 @@ que devolvió la base, y el botón "ver consulta" muestra el SQL que lo produjo.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from backend.copilot.eventos import (
     ColumnaTabla,
     EventoAclaracion,
     EventoEnlace,
+    EventoFuentes,
     EventoGrafica,
     EventoTabla,
     EventoTransaccion,
+    FragmentoFuente,
 )
 from backend.tools.ejecucion import ResultadoHerramienta
+from backend.tools.no_confiable import ETIQUETA
 
 TIEMPOS = {"dia", "semana", "mes", "trimestre", "anio"}
 MAX_FILAS_GRAFICA = 60
 MAX_SERIES = 8
+ENVOLTURA = re.compile(rf"^<{ETIQUETA}[^>]*>(.*)</{ETIQUETA}>$", re.S)
+
+
+def sin_envoltura(texto: str) -> tuple[str, bool]:
+    """Texto interior de <dato_no_confiable> y si la etiqueta traía alerta."""
+    m = ENVOLTURA.match(texto)
+    if not m:
+        return texto, False
+    return m.group(1), 'alerta="' in texto[: texto.find(">")]
 
 
 def eventos_de_resultado(id_llamada: str, r: ResultadoHerramienta) -> list[Any]:
@@ -38,6 +51,17 @@ def eventos_de_resultado(id_llamada: str, r: ResultadoHerramienta) -> list[Any]:
         if opcion:
             eventos.append(EventoGrafica(id=id_llamada, opcion=opcion))
         return eventos
+    if r.herramienta == "buscar_documentos":
+        fragmentos = []
+        for f in d.get("fragmentos", []):
+            texto, sospechoso = sin_envoltura(f["texto"])
+            fragmentos.append(
+                FragmentoFuente(
+                    cita=f["cita"], documento=f["documento"], titulo=f["titulo"],
+                    seccion=f["seccion"], origen=f["origen"], texto=texto, sospechoso=sospechoso,
+                )
+            )  # fmt: skip
+        return [EventoFuentes(id=id_llamada, fragmentos=fragmentos)] if fragmentos else []
     if r.herramienta == "navegar_a":
         return [
             EventoEnlace(

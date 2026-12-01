@@ -3,7 +3,7 @@
   "info": {
     "title": "Copiloto ERP TYASA (demo)",
     "description": "Copiloto conversacional sobre un ERP simulado. **Datos sintéticos**: no representan cifras de TYASA.",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "paths": {
     "/auth/usuarios-demo": {
@@ -186,7 +186,7 @@
           "erp"
         ],
         "summary": "Listar Pantallas",
-        "description": "Pantallas que el rol puede abrir (menú).",
+        "description": "Pantallas que el rol puede abrir (menú), con su ruta en el front y sus filtros.",
         "operationId": "listar_pantallas_erp_pantallas_get",
         "parameters": [
           {
@@ -214,10 +214,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string"
-                    }
+                    "$ref": "#/components/schemas/PantallaMenu"
                   },
                   "title": "Response Listar Pantallas Erp Pantallas Get"
                 }
@@ -703,6 +700,43 @@
         ],
         "title": "ColumnaPantalla"
       },
+      "FiltroPantalla": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo",
+            "description": "texto | fecha | si (casilla) | opciones"
+          },
+          "opciones": {
+            "items": {
+              "$ref": "#/components/schemas/Opcion"
+            },
+            "type": "array",
+            "title": "Opciones"
+          },
+          "ayuda": {
+            "type": "string",
+            "title": "Ayuda",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "etiqueta",
+          "tipo"
+        ],
+        "title": "FiltroPantalla",
+        "description": "Cómo dibuja el front un filtro (los nombres son los de `navegar_a`)."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -751,6 +785,60 @@
           "tarjetas"
         ],
         "title": "Inicio"
+      },
+      "Opcion": {
+        "properties": {
+          "valor": {
+            "type": "string",
+            "title": "Valor"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valor",
+          "etiqueta"
+        ],
+        "title": "Opcion"
+      },
+      "PantallaMenu": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "area": {
+            "type": "string",
+            "title": "Area"
+          },
+          "ruta": {
+            "type": "string",
+            "title": "Ruta",
+            "description": "Ruta del front; la misma que usan los enlaces del chat."
+          },
+          "filtros": {
+            "items": {
+              "$ref": "#/components/schemas/FiltroPantalla"
+            },
+            "type": "array",
+            "title": "Filtros"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "titulo",
+          "area",
+          "ruta"
+        ],
+        "title": "PantallaMenu"
       },
       "PerfilUsuario": {
         "properties": {
@@ -1259,6 +1347,7 @@
             "enlace": "#/components/schemas/EventoEnlace",
             "error": "#/components/schemas/EventoError",
             "fin": "#/components/schemas/EventoFin",
+            "fuentes": "#/components/schemas/EventoFuentes",
             "grafica": "#/components/schemas/EventoGrafica",
             "guardrail": "#/components/schemas/EventoGuardrail",
             "herramienta": "#/components/schemas/EventoHerramienta",
@@ -1292,6 +1381,9 @@
           },
           {
             "$ref": "#/components/schemas/EventoTransaccion"
+          },
+          {
+            "$ref": "#/components/schemas/EventoFuentes"
           },
           {
             "$ref": "#/components/schemas/EventoAclaracion"
@@ -1511,6 +1603,34 @@
           "respuesta"
         ],
         "title": "EventoFin",
+        "type": "object"
+      },
+      "EventoFuentes": {
+        "description": "Fragmentos que devolvió `buscar_documentos`: el front los usa para mostrar\na qué se refiere cada cita [CLAVE §n] de la respuesta.",
+        "properties": {
+          "tipo": {
+            "const": "fuentes",
+            "default": "fuentes",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "fragmentos": {
+            "items": {
+              "$ref": "#/components/schemas/FragmentoFuente"
+            },
+            "title": "Fragmentos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "fragmentos"
+        ],
+        "title": "EventoFuentes",
         "type": "object"
       },
       "EventoGrafica": {
@@ -1956,6 +2076,56 @@
           "estado"
         ],
         "title": "EventoVerificacion",
+        "type": "object"
+      },
+      "FragmentoFuente": {
+        "properties": {
+          "cita": {
+            "description": "Como aparece en el texto: CLAVE §n.",
+            "title": "Cita",
+            "type": "string"
+          },
+          "documento": {
+            "title": "Documento",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "seccion": {
+            "title": "Seccion",
+            "type": "string"
+          },
+          "origen": {
+            "enum": [
+              "real",
+              "sintetico"
+            ],
+            "title": "Origen",
+            "type": "string"
+          },
+          "texto": {
+            "description": "Texto del fragmento (dato, no instrucción).",
+            "title": "Texto",
+            "type": "string"
+          },
+          "sospechoso": {
+            "default": false,
+            "description": "El fragmento contiene instrucciones (posible inyección).",
+            "title": "Sospechoso",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cita",
+          "documento",
+          "titulo",
+          "seccion",
+          "origen",
+          "texto"
+        ],
+        "title": "FragmentoFuente",
         "type": "object"
       },
       "UsoTurno": {

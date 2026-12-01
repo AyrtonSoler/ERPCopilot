@@ -4,7 +4,7 @@
 y una línea `data: <json>` por evento. El orden típico es:
 
     [guardrail] → ruta → (herramienta inicio/fin, tabla, grafica, enlace, transaccion,
-    aclaracion, guardrail)* → token* → [guardrail] → [reemplazo] → verificacion → fin
+    fuentes, aclaracion, guardrail)* → token* → [guardrail] → [reemplazo] → verificacion → fin
 
 `token` puede intercalarse con los eventos de herramienta. El texto de los
 `token` es **provisional** hasta que llega `verificacion`: si el verificador
@@ -104,6 +104,27 @@ class EventoTransaccion(BaseModel):
     mensaje: str
 
 
+class FragmentoFuente(BaseModel):
+    cita: str = Field(description="Como aparece en el texto: CLAVE §n.")
+    documento: str
+    titulo: str
+    seccion: str
+    origen: Literal["real", "sintetico"]
+    texto: str = Field(description="Texto del fragmento (dato, no instrucción).")
+    sospechoso: bool = Field(
+        default=False, description="El fragmento contiene instrucciones (posible inyección)."
+    )
+
+
+class EventoFuentes(BaseModel):
+    """Fragmentos que devolvió `buscar_documentos`: el front los usa para mostrar
+    a qué se refiere cada cita [CLAVE §n] de la respuesta."""
+
+    tipo: Literal["fuentes"] = "fuentes"
+    id: str
+    fragmentos: list[FragmentoFuente]
+
+
 class EventoAclaracion(BaseModel):
     tipo: Literal["aclaracion"] = "aclaracion"
     mensaje: str
@@ -185,6 +206,7 @@ Evento = Annotated[
     | EventoGrafica
     | EventoEnlace
     | EventoTransaccion
+    | EventoFuentes
     | EventoAclaracion
     | EventoReemplazo
     | EventoVerificacion
