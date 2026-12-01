@@ -336,13 +336,119 @@ class ResultadoPantalla(BaseModel):
     datos_sinteticos: bool = True
 
 
-def pantallas_para(usuario: Usuario, pol: Politicas) -> list[dict[str, str]]:
-    """Pantallas que el rol puede abrir (para el menú del front)."""
-    salida = [{"clave": "inicio", "titulo": "Inicio", "area": "general"}]
+class Opcion(BaseModel):
+    valor: str
+    etiqueta: str
+
+
+class FiltroPantalla(BaseModel):
+    """Cómo dibuja el front un filtro (los nombres son los de `navegar_a`)."""
+
+    nombre: str
+    etiqueta: str
+    tipo: str = Field(description="texto | fecha | si (casilla) | opciones")
+    opciones: list[Opcion] = Field(default_factory=list)
+    ayuda: str = ""
+
+
+class PantallaMenu(BaseModel):
+    clave: str
+    titulo: str
+    area: str
+    ruta: str = Field(description="Ruta del front; la misma que usan los enlaces del chat.")
+    filtros: list[FiltroPantalla] = Field(default_factory=list)
+
+
+def _opciones(*valores: str) -> list[Opcion]:
+    return [Opcion(valor=v, etiqueta=v.replace("_", " ").capitalize()) for v in valores]
+
+
+# Estatus por pantalla (los CHECK de backend/db/schema.sql).
+ESTATUS = {
+    "pedidos": _opciones("abierto", "surtido_parcial", "entregado", "cancelado"),
+    "ordenes_produccion": _opciones("programada", "en_proceso", "completada"),
+    "ordenes_compra": _opciones("abierta", "parcial", "recibida", "cancelada"),
+}
+# Filtros cuyas opciones salen de un catálogo de la base: (tabla, etiqueta).
+CATALOGOS = {
+    "cedis": ("erp.cedis", "CEDIS"),
+    "planta": ("erp.plantas", "Planta"),
+    "linea": ("erp.lineas_producto", "Línea"),
+    "linea_produccion": ("erp.lineas_produccion", "Línea de producción"),
+}
+FILTROS_UI: dict[str, FiltroPantalla] = {
+    "cliente": FiltroPantalla(nombre="cliente", etiqueta="Cliente", tipo="texto",
+                              ayuda="Clave o parte del nombre"),
+    "proveedor": FiltroPantalla(nombre="proveedor", etiqueta="Proveedor", tipo="texto",
+                                ayuda="Clave o parte del nombre"),
+    "folio": FiltroPantalla(nombre="folio", etiqueta="Folio", tipo="texto"),
+    "producto": FiltroPantalla(nombre="producto", etiqueta="SKU", tipo="texto",
+                               ayuda="p. ej. VAR-038"),
+    "desde": FiltroPantalla(nombre="desde", etiqueta="Desde", tipo="fecha"),
+    "hasta": FiltroPantalla(nombre="hasta", etiqueta="Hasta", tipo="fecha"),
+    "atrasados": FiltroPantalla(nombre="atrasados", etiqueta="Solo atrasados", tipo="si"),
+    "vencidas": FiltroPantalla(nombre="vencidas", etiqueta="Solo vencidas", tipo="si"),
+    "bajo_cobertura": FiltroPantalla(nombre="bajo_cobertura", etiqueta="Cobertura < 15 días",
+                                     tipo="si"),
+    "tipo": FiltroPantalla(nombre="tipo", etiqueta="Tipo", tipo="opciones",
+                           opciones=_opciones("distribuidor", "constructora", "ferreteria",
+                                              "industrial")),
+    "categoria": FiltroPantalla(nombre="categoria", etiqueta="Categoría", tipo="opciones",
+                                opciones=_opciones("chatarra", "ferroaleaciones", "energia",
+                                                   "gases", "electrodos_refractarios",
+                                                   "mantenimiento")),
+    "antiguedad": FiltroPantalla(nombre="antiguedad", etiqueta="Antigüedad", tipo="opciones",
+                                 opciones=[Opcion(valor=k, etiqueta=k.replace("_", " ")
+                                                  .capitalize() + ("" if k == "al_corriente"
+                                                                   else " días"))
+                                           for k in ANTIGUEDAD]),
+}  # fmt: skip
+
+
+def catalogos_de_filtros(conn: psycopg.Connection) -> dict[str, list[Opcion]]:
+    """Opciones de los filtros de catálogo (CEDIS, plantas, líneas): pocas filas."""
+    with conn.transaction():
+        return {
+            nombre: [Opcion(valor=c, etiqueta=n) for c, n in
+                     conn.execute(f"SELECT clave, nombre FROM {tabla} ORDER BY clave").fetchall()]
+            for nombre, (tabla, _) in CATALOGOS.items()
+        }  # fmt: skip
+
+
+def _filtro(pantalla: str, nombre: str, catalogos: dict[str, list[Opcion]]) -> FiltroPantalla:
+    if nombre == "estatus":
+        return FiltroPantalla(
+            nombre="estatus", etiqueta="Estatus", tipo="opciones", opciones=ESTATUS[pantalla]
+        )
+    if nombre in CATALOGOS:
+        etiqueta = CATALOGOS[nombre][1]
+        if catalogos.get(nombre):
+            return FiltroPantalla(
+                nombre=nombre, etiqueta=etiqueta, tipo="opciones", opciones=catalogos[nombre]
+            )
+        return FiltroPantalla(nombre=nombre, etiqueta=etiqueta, tipo="texto", ayuda="Clave")
+    return FILTROS_UI[nombre]
+
+
+def pantallas_para(
+    usuario: Usuario, pol: Politicas, catalogos: dict[str, list[Opcion]] | None = None
+) -> list[PantallaMenu]:
+    """Pantallas que el rol puede abrir (para el menú del front), con su ruta y
+    la descripción de sus filtros."""
+    catalogos = catalogos or {}
+    salida = [PantallaMenu(clave="inicio", titulo="Inicio", area="general", ruta="/inicio")]
     for p in PANTALLAS.values():
         acc = pol.acceso(usuario, p.area)
         if acc and (acc.nivel.ve_entidades or not p.entidad):
-            salida.append({"clave": p.clave, "titulo": p.titulo, "area": p.area})
+            salida.append(
+                PantallaMenu(
+                    clave=p.clave,
+                    titulo=p.titulo,
+                    area=p.area,
+                    ruta=FILTROS_NAVEGACION[p.clave][1],
+                    filtros=[_filtro(p.clave, f, catalogos) for f in p.filtros],
+                )
+            )
     return salida
 
 
@@ -410,3 +516,9 @@ def consultar_pantalla(
         campos_ocultos=ocultos,
         alcance_aplicado=alcance,
     )
+
+
+# Cada filtro de pantalla tiene cómo dibujarse en el front.
+for _clave, _p in PANTALLAS.items():
+    for _f in _p.filtros:
+        assert _f in FILTROS_UI or _f in CATALOGOS or _f == "estatus", (_clave, _f)

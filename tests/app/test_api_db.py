@@ -141,3 +141,15 @@ def test_inicio_respeta_permisos(api):
 
 def test_salud(api):
     assert api.get("/salud").json()["estado"] == "ok"
+
+
+def test_menu_trae_ruta_y_filtros_para_el_front(api):
+    menu = {p["clave"]: p for p in api.get("/erp/pantallas", headers=_login(api, "cfo")).json()}
+    assert menu["inicio"]["ruta"] == "/inicio"
+    cxc = menu["cuentas_por_cobrar"]
+    assert cxc["ruta"] == "/finanzas/cuentas-por-cobrar"
+    filtros = {f["nombre"]: f for f in cxc["filtros"]}
+    assert filtros["vencidas"]["tipo"] == "si"
+    assert [o["valor"] for o in filtros["antiguedad"]["opciones"]][:2] == ["al_corriente", "1-30"]
+    inv = {f["nombre"]: f for f in menu["inventario"]["filtros"]}
+    assert {o["valor"] for o in inv["cedis"]["opciones"]} >= {"SIL", "MER"}
