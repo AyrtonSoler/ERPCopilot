@@ -9,6 +9,7 @@ dependencies = [
     "pydantic-settings>=2.4",
     "pyyaml>=6.0",
     "psycopg[binary]>=3.2",
+    "faker>=40.63.0",
 ]
 
 [dependency-groups]
@@ -27,6 +28,7 @@ packages = ["backend", "data"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["db: requiere PostgreSQL (make db)"]
 
 [tool.ruff]
 line-length = 100
