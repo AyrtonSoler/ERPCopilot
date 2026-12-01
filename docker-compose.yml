@@ -1,5 +1,7 @@
-# Servicios del Copiloto ERP. Por ahora solo la base; la API y el front se
-# agregan en las fases 4 y 7 (ver docs/PLAN.md).
+# Servicios del Copiloto ERP.
+#   docker compose up -d db              solo la base (desarrollo con make api / make front)
+#   docker compose up -d --build         base + API + front en http://localhost:8080
+# La primera vez, cargar datos y documentos:  make docker-seed
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -17,5 +19,36 @@ services:
       timeout: 3s
       retries: 10
 
+  api:
+    build: .
+    # ANTHROPIC_API_KEY, LLM_PERFIL, etc. salen de .env (opcional).
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-erp}:${POSTGRES_PASSWORD:-erp}@db:5432/${POSTGRES_DB:-erp}
+      APP_DATABASE_URL: postgresql://erp_app:erp_app@db:5432/${POSTGRES_DB:-erp}
+      CORS_ORIGENES: http://localhost:8080
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - modelos:/cache/huggingface
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/salud')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  front:
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
 volumes:
   pgdata:
+  modelos:

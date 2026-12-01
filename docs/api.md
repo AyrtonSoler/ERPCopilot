@@ -42,7 +42,7 @@ data: {"id": "toolu_…", "titulo": "…", "columnas": […], "filas": […], �
 ```
 
 Orden típico: `ruta` → (`herramienta` inicio/fin, `tabla`, `grafica`, `enlace`,
-`transaccion`, `aclaracion`, `guardrail`)* → `token`* → [`guardrail`] → [`reemplazo`] →
+`transaccion`, `fuentes`, `aclaracion`, `guardrail`)* → `token`* → [`guardrail`] → [`reemplazo`] →
 `verificacion` → `fin`. Un `error` puede llegar en cualquier momento y siempre va seguido
 de `fin`. Si el guardrail de entrada bloquea el mensaje no hay `ruta`: llegan `guardrail`,
 un `token` con la respuesta fija, `verificacion` (`no_aplica`) y `fin`.
@@ -63,6 +63,7 @@ continuar (se abre una nueva).
 | `enlace` | `titulo`, `pantalla`, `filtros`, `ruta` | Botón que abre `GET /erp/{pantalla}?{filtros}` |
 | `transaccion` | `id`, `tipo_transaccion`, `resumen`, `detalle`, `validaciones[{regla, ok, detalle}]`, `ejecutable`, `mensaje` | Tarjeta con aprobar/rechazar (`/transacciones/{id}/…`); el botón de aprobar solo si `ejecutable` |
 | `guardrail` | `etapa` (entrada, flujo, salida), `reglas`, `accion` (bloqueo, redaccion, aviso), `detalle` | Aviso discreto ("se omitió un dato personal", "mensaje bloqueado") |
+| `fuentes` | `id`, `fragmentos[{cita, documento, titulo, seccion, origen, texto, sospechoso}]` | Texto de cada cita al pasar el cursor |
 | `aclaracion` | `mensaje`, `candidatos` | Botones con las opciones |
 | `token` | `texto` | Texto de la respuesta, en streaming |
 | `reemplazo` | `texto` | Sustituye el texto transmitido por el definitivo |
@@ -71,9 +72,11 @@ continuar (se abre una nueva).
 | `fin` | `conversacion_id`, `respuesta`, `pregunta`, `pasos`, `latencia_ms`, `uso{llamadas_llm, tokens_entrada, tokens_salida, tokens_cache_lectura, tokens_cache_escritura, costo_usd, modelos}`, `verificacion`, `guardrails[{etapa, regla, accion, detalle}]`, `datos_sinteticos` | Cierre del turno; costo |
 
 Las citas a documentos aparecen en el texto como `[POL-CRED-01 §3]` (clave del documento
-y número de párrafo); el front puede convertirlas en enlaces al fragmento. Los resultados
-de `buscar_documentos` llegan en los eventos `herramienta` y traen `titulo`, `seccion`,
-`origen` (real o sintético) y el texto de cada fragmento.
+y número de párrafo). Los fragmentos recuperados llegan antes en un evento `fuentes`
+(`fragmentos[{cita, documento, titulo, seccion, origen, texto, sospechoso}]`): el front
+busca cada cita por `cita` para mostrar el texto. `sospechoso` indica que el fragmento
+contiene instrucciones (posible inyección); el texto se muestra como dato, nunca se ejecuta
+ni se interpreta como HTML.
 
 Las tablas, gráficas, enlaces y tarjetas se arman **en código** a partir del resultado de
 la herramienta: lo que ve el usuario es exactamente lo que devolvió la base, no algo que
@@ -113,7 +116,7 @@ Cada decisión queda en `erp.auditoria` (`transaccion_aprobada`, `_rechazada`, `
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `GET` | `/erp/pantallas` | Menú: pantallas que el rol puede abrir `[{clave, titulo, area}]` |
+| `GET` | `/erp/pantallas` | Menú: pantallas que el rol puede abrir `[{clave, titulo, area, ruta, filtros[{nombre, etiqueta, tipo, opciones[{valor, etiqueta}], ayuda}]}]`; `tipo` es texto, fecha, si (casilla) u opciones |
 | `GET` | `/erp/inicio` | Tablero del rol: hasta 6 tarjetas `{metrica, titulo, unidad, valor, periodo, anterior, periodo_anterior, alcance_aplicado}` |
 | `GET` | `/erp/{pantalla}` | Tabla con filtros en la query string, más `pagina` y `por_pagina` (≤ 200) |
 

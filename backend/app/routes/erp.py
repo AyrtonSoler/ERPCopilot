@@ -9,7 +9,13 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 
 from backend.app.auth import UsuarioActual
 from backend.app.inicio import Inicio, tablero
-from backend.app.pantallas import ResultadoPantalla, consultar_pantalla, pantallas_para
+from backend.app.pantallas import (
+    PantallaMenu,
+    ResultadoPantalla,
+    catalogos_de_filtros,
+    consultar_pantalla,
+    pantallas_para,
+)
 from backend.policy.access import PermisoDenegado
 
 router = APIRouter(prefix="/erp", tags=["erp"])
@@ -17,10 +23,16 @@ router = APIRouter(prefix="/erp", tags=["erp"])
 PARAMETROS_RESERVADOS = {"pagina", "por_pagina"}
 
 
-@router.get("/pantallas")
-async def listar_pantallas(usuario: UsuarioActual, request: Request) -> list[dict[str, str]]:
-    """Pantallas que el rol puede abrir (menú)."""
-    return pantallas_para(usuario, request.app.state.politicas)
+@router.get("/pantallas", response_model=list[PantallaMenu])
+async def listar_pantallas(usuario: UsuarioActual, request: Request) -> list[PantallaMenu]:
+    """Pantallas que el rol puede abrir (menú), con su ruta en el front y sus filtros."""
+    st = request.app.state
+
+    def leer() -> list[PantallaMenu]:
+        with st.conectar() as conn:
+            return pantallas_para(usuario, st.politicas, catalogos_de_filtros(conn))
+
+    return await anyio.to_thread.run_sync(leer)
 
 
 @router.get("/inicio", response_model=Inicio)

@@ -44,7 +44,7 @@ def crear_app(
 
     app = FastAPI(
         title="Copiloto ERP TYASA (demo)",
-        version="0.6.0",
+        version="0.7.0",
         description="Copiloto conversacional sobre un ERP simulado. **Datos sintéticos**: no "
         "representan cifras de TYASA.",
         lifespan=ciclo,
