@@ -1,7 +1,7 @@
 # Comandos del proyecto. Requiere uv (https://docs.astral.sh/uv/) y Docker.
 .PHONY: setup db seed ingest validate test test-llm test-modelos lint fmt api chat openapi \
 	front-setup front front-test front-lint front-build docker-up docker-seed \
-	eval eval-humana eval-humana-agregar eval-comparar
+	eval eval-humana eval-humana-agregar eval-comparar operacion observabilidad
 
 setup:          ## Instala dependencias de Python y del front
 	uv sync
@@ -41,6 +41,12 @@ eval-humana-agregar: ## Agrega las calificaciones humanas en eval/human/agregado
 
 eval-comparar:  ## Tabla nube vs local vs híbrido con la última corrida de cada uno
 	uv run python -m eval.comparar
+
+operacion:      ## Costo, latencia, bloqueos y transacciones desde la bitácora: make operacion DIAS=7
+	uv run python -m backend.copilot.operacion --dias $(or $(DIAS),7)
+
+observabilidad: ## Langfuse en http://localhost:3000 (perfil opcional, ~2 GB de RAM)
+	docker compose --profile observability up -d langfuse-web langfuse-worker
 
 lint:           ## Revisa estilo
 	uv run ruff check .

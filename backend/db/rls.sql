@@ -93,3 +93,18 @@ END
 $$;
 REVOKE ALL ON FUNCTION erp.siguiente_folio_pedido(date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION erp.siguiente_folio_pedido(date) TO erp_app;
+
+-- Gasto en modelos del usuario de la sesión en el día: presupuesto diario de
+-- /chat (backend/app/limites.py). SECURITY DEFINER porque erp_app no puede leer
+-- la bitácora; solo devuelve el total del usuario declarado en app.usuario_id,
+-- nunca filas ni el gasto de otros.
+CREATE OR REPLACE FUNCTION erp.gasto_llm_hoy() RETURNS numeric
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = erp, pg_temp AS $$
+    SELECT coalesce(sum((detalle -> 'uso' ->> 'costo_usd')::numeric), 0)
+      FROM erp.auditoria
+     WHERE tipo_evento = 'turno'
+       AND usuario_id = nullif(current_setting('app.usuario_id', true), '')::integer
+       AND ts >= date_trunc('day', now())
+$$;
+REVOKE ALL ON FUNCTION erp.gasto_llm_hoy() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION erp.gasto_llm_hoy() TO erp_app;
