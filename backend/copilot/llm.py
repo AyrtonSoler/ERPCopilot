@@ -51,7 +51,7 @@ log = logging.getLogger(__name__)
 
 RUTA_CONFIG = Path(__file__).resolve().parents[2] / "config" / "models.yaml"
 BETA_FALLBACKS = "server-side-fallback-2026-07-01"
-Uso_ = Literal["principal", "rapido"]
+Uso_ = Literal["principal", "rapido", "juez"]
 
 # Errores que justifican probar otro destino (el SDK ya reintentó).
 TRANSITORIOS: tuple[type[Exception], ...] = (

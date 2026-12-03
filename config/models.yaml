@@ -5,6 +5,8 @@
 # siguiente. Usos:
 #   principal: especialistas que llaman herramientas y redactan la respuesta.
 #   rapido:    supervisor que clasifica la pregunta (salida corta).
+#   juez:      modelo juez de la evaluación (eval/metrics/juez.py). Es el mismo
+#              en los tres perfiles para que la comparación sea justa.
 
 destinos:
   sonnet:
@@ -45,14 +47,17 @@ perfiles:
   cloud:
     principal: [sonnet, haiku]
     rapido: [haiku, sonnet]
+    juez: [haiku, sonnet]
   local:
     principal: [local]
     rapido: [local]
+    juez: [haiku, sonnet]
   hybrid:
     # Clasificación barata en local; respuesta con herramientas en la nube y,
     # si la nube no responde, en local.
     principal: [sonnet, local]
     rapido: [local, haiku]
+    juez: [haiku, sonnet]
 
 # Circuit breaker por destino (ver backend/copilot/llm.py).
 circuito:
