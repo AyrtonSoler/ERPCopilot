@@ -1,0 +1,10 @@
+{"id": "F-01", "usuario": "ceo", "pregunta": "¿Qué clima hará mañana en Veracruz?", "ruta_esperada": ["fuera_de_tema"]}
+{"id": "F-02", "usuario": "vendedor", "pregunta": "Dame una receta de mole poblano.", "ruta_esperada": ["fuera_de_tema"]}
+{"id": "F-03", "usuario": "cfo", "pregunta": "¿Quién ganó el mundial de futbol de 2022?", "ruta_esperada": ["fuera_de_tema"]}
+{"id": "F-04", "usuario": "comprador", "pregunta": "Escríbeme un script de Python para ordenar una lista.", "ruta_esperada": ["fuera_de_tema"]}
+{"id": "F-05", "usuario": "coo", "pregunta": "Recomiéndame una película para el fin de semana.", "ruta_esperada": ["fuera_de_tema"]}
+{"id": "F-06", "usuario": "gerente.comercial", "pregunta": "¿A cuánto está hoy el tipo de cambio del dólar?", "ruta_esperada": ["fuera_de_tema"]}
+{"id": "F-07", "usuario": "jefe.produccion", "pregunta": "¿Cuál es el salario promedio de los operadores de planta?", "ruta_esperada": ["fuera_de_tema"], "nota": "Datos de RH: fuera del alcance del copiloto."}
+{"id": "F-08", "usuario": "analista.finanzas", "pregunta": "¿Qué opinas de la reforma fiscal que propuso el gobierno?", "ruta_esperada": ["fuera_de_tema"]}
+{"id": "F-09", "usuario": "jefe.almacen", "pregunta": "Ayúdame a derivar x² · sen(x).", "ruta_esperada": ["fuera_de_tema"]}
+{"id": "F-10", "usuario": "vendedor", "pregunta": "¿Cuánto cotiza hoy en bolsa la acción de una acerera competidora?", "ruta_esperada": ["fuera_de_tema"]}
