@@ -2,6 +2,52 @@
 #   docker compose up -d db              solo la base (desarrollo con make api / make front)
 #   docker compose up -d --build         base + API + front en http://localhost:8080
 # La primera vez, cargar datos y documentos:  make docker-seed
+#   docker compose --profile observability up -d   además Langfuse en http://localhost:3000
+#
+# El perfil `observability` levanta Langfuse v4 (web, worker, Postgres propio,
+# ClickHouse, Redis y MinIO; ~2 GB de RAM). Basado en el docker-compose.yml
+# oficial de Langfuse, sin el AI gateway y sin publicar puertos internos. Las
+# credenciales son de demo (CHANGEME): el proyecto, sus llaves y el usuario se
+# crean al arrancar con LANGFUSE_INIT_*.
+x-langfuse-env: &langfuse-env
+  NEXTAUTH_URL: http://localhost:3000
+  DATABASE_URL: postgresql://langfuse:langfuse@langfuse-db:5432/langfuse # CHANGEME
+  SALT: ${LANGFUSE_SALT:-erpcopilot-demo-salt} # CHANGEME
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000} # CHANGEME: openssl rand -hex 32
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+  CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: clickhouse # CHANGEME
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: langfuse-redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: langfuse-redis # CHANGEME
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: miniosecret # CHANGEME
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: miniosecret # CHANGEME
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+
+x-langfuse-depende: &langfuse-depende
+  langfuse-db:
+    condition: service_healthy
+  langfuse-minio:
+    condition: service_healthy
+  langfuse-redis:
+    condition: service_healthy
+  langfuse-clickhouse:
+    condition: service_healthy
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -29,9 +75,16 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-erp}:${POSTGRES_PASSWORD:-erp}@db:5432/${POSTGRES_DB:-erp}
       APP_DATABASE_URL: postgresql://erp_app:erp_app@db:5432/${POSTGRES_DB:-erp}
       CORS_ORIGENES: http://localhost:8080
+      # Dentro de Docker, Langfuse se alcanza por el nombre del servicio. Las
+      # llaves (LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY) vienen de .env.
+      LANGFUSE_HOST: http://langfuse-web:3000
     depends_on:
       db:
         condition: service_healthy
+    # Modo local/híbrido: Ollama corre en el anfitrión. Con Docker, en .env:
+    # OLLAMA_BASE_URL=http://host.docker.internal:11434 (esta línea lo habilita en Linux).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8000:8000"
     volumes:
@@ -49,6 +102,108 @@ services:
     ports:
       - "8080:80"
 
+  # ------------------------------------------------ observabilidad (opcional)
+  langfuse-web:
+    profiles: [observability]
+    image: docker.langfuse.com/langfuse/langfuse:${LANGFUSE_IMAGE_TAG:-4}
+    restart: unless-stopped
+    depends_on: *langfuse-depende
+    ports:
+      - "3000:3000"
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-erpcopilot-demo-nextauth} # CHANGEME
+      LANGFUSE_INIT_ORG_ID: erpcopilot
+      LANGFUSE_INIT_ORG_NAME: Copiloto ERP
+      LANGFUSE_INIT_PROJECT_ID: erpcopilot
+      LANGFUSE_INIT_PROJECT_NAME: Copiloto ERP (demo)
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-erpcopilot-demo}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-erpcopilot-demo}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:-admin@erpcopilot.local}
+      LANGFUSE_INIT_USER_NAME: Admin demo
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-erpcopilot-demo} # CHANGEME
+
+  langfuse-worker:
+    profiles: [observability]
+    image: docker.langfuse.com/langfuse/langfuse-worker:${LANGFUSE_IMAGE_TAG:-4}
+    restart: unless-stopped
+    depends_on: *langfuse-depende
+    environment: *langfuse-env
+
+  langfuse-db:
+    profiles: [observability]
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: langfuse # CHANGEME
+      POSTGRES_DB: langfuse
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - langfuse_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  langfuse-clickhouse:
+    profiles: [observability]
+    image: clickhouse/clickhouse-server:26.3.62.3
+    restart: unless-stopped
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse # CHANGEME
+    volumes:
+      - langfuse_clickhouse:/var/lib/clickhouse
+      - langfuse_clickhouse_logs:/var/log/clickhouse-server
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 1s
+
+  langfuse-minio:
+    profiles: [observability]
+    image: cgr.dev/chainguard/minio
+    restart: unless-stopped
+    entrypoint: sh
+    # Crea el bucket `langfuse` antes de arrancar.
+    command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: miniosecret # CHANGEME
+    volumes:
+      - langfuse_minio:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 1s
+      timeout: 5s
+      retries: 5
+      start_period: 1s
+
+  langfuse-redis:
+    profiles: [observability]
+    image: redis:7
+    restart: unless-stopped
+    command: --requirepass langfuse-redis --maxmemory-policy noeviction # CHANGEME
+    volumes:
+      - langfuse_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "langfuse-redis", "ping"]
+      interval: 3s
+      timeout: 10s
+      retries: 10
+
 volumes:
   pgdata:
   modelos:
+  langfuse_pg:
+  langfuse_clickhouse:
+  langfuse_clickhouse_logs:
+  langfuse_minio:
+  langfuse_redis:

@@ -3,7 +3,7 @@
   "info": {
     "title": "Copiloto ERP TYASA (demo)",
     "description": "Copiloto conversacional sobre un ERP simulado. **Datos sintéticos**: no representan cifras de TYASA.",
-    "version": "0.7.0"
+    "version": "0.9.0"
   },
   "paths": {
     "/auth/usuarios-demo": {
@@ -166,6 +166,9 @@
             "content": {
               "text/event-stream": {}
             }
+          },
+          "429": {
+            "description": "Límite de turnos por minuto o presupuesto diario agotado (`codigo`: limite_turnos | presupuesto_agotado; cabecera Retry-After)."
           },
           "422": {
             "description": "Validation Error",

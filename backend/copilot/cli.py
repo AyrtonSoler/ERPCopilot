@@ -20,6 +20,7 @@ import sys
 
 import psycopg
 
+from backend.copilot import observabilidad
 from backend.copilot.eventos import UsoTurno
 from backend.copilot.orquestador import Copiloto
 from backend.db.sesion import conectar_app
@@ -160,7 +161,10 @@ def main() -> None:
             elif mensaje.strip():
                 conv = await preguntar(cp, usuario, mensaje, conv)
 
-    asyncio.run(correr())
+    try:
+        asyncio.run(correr())
+    finally:
+        observabilidad.vaciar()  # trazas pendientes de Langfuse, si está activo
 
 
 if __name__ == "__main__":

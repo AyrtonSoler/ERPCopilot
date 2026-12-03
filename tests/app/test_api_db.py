@@ -153,3 +153,32 @@ def test_menu_trae_ruta_y_filtros_para_el_front(api):
     assert [o["valor"] for o in filtros["antiguedad"]["opciones"]][:2] == ["al_corriente", "1-30"]
     inv = {f["nombre"]: f for f in menu["inventario"]["filtros"]}
     assert {o["valor"] for o in inv["cedis"]["opciones"]} >= {"SIL", "MER"}
+
+
+def test_chat_limita_turnos_por_minuto(api):
+    api.app.state.limitador.por_minuto = 1
+    h = _login(api, "vendedor")
+    assert api.post("/chat", json={"mensaje": "hola"}, headers=h).status_code == 200
+    r = api.post("/chat", json={"mensaje": "hola"}, headers=h)
+    assert r.status_code == 429 and int(r.headers["Retry-After"]) > 0
+    assert r.json()["detail"]["codigo"] == "limite_turnos"
+
+
+def test_chat_respeta_el_presupuesto_diario(api, conn_admin, monkeypatch):
+    from backend.app.routes import chat
+
+    h = _login(api, "comprador")
+    conn_admin.execute(
+        """INSERT INTO erp.auditoria (usuario_id, rol, tipo_evento, detalle)
+           VALUES (9, 'comprador', 'turno', '{"uso": {"costo_usd": 0.75}}'),
+                  (9, 'comprador', 'turno', '{"uso": {"costo_usd": 0.5}}')"""
+    )
+    conn_admin.commit()
+    ajustes = chat.get_settings().model_copy(update={"chat_presupuesto_diario_usd": 1.0})
+    monkeypatch.setattr(chat, "get_settings", lambda: ajustes)
+    r = api.post("/chat", json={"mensaje": "hola"}, headers=h)
+    assert r.status_code == 429 and r.json()["detail"]["codigo"] == "presupuesto_agotado"
+    # Otro usuario no comparte el gasto.
+    assert (
+        api.post("/chat", json={"mensaje": "hola"}, headers=_login(api, "coo")).status_code == 200
+    )

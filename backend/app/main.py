@@ -19,11 +19,24 @@ import psycopg
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.limites import LimitadorTurnos
 from backend.app.routes import auth, chat, erp, transacciones
-from backend.config import get_settings
+from backend.config import get_settings, problemas_de_seguridad
 from backend.copilot.orquestador import Copiloto
 from backend.db.sesion import conectar_app
 from backend.policy.access import cargar_politicas
+
+log = logging.getLogger(__name__)
+
+
+def validar_configuracion() -> None:
+    """Advierte (desarrollo) o se niega a arrancar (producción) con secretos de demo."""
+    s = get_settings()
+    problemas = problemas_de_seguridad(s)
+    if problemas and s.entorno == "produccion":
+        raise RuntimeError("Configuración insegura para producción: " + "; ".join(problemas))
+    for p in problemas:
+        log.warning("configuración de demo: %s", p)
 
 
 def crear_app(
@@ -34,7 +47,9 @@ def crear_app(
 
     @asynccontextmanager
     async def ciclo(app: FastAPI):
+        validar_configuracion()
         app.state.conectar = conectar
+        app.state.limitador = LimitadorTurnos(get_settings().chat_turnos_por_minuto)
         app.state.politicas = cargar_politicas()
         app.state.copiloto = copiloto or Copiloto(conectar=conectar)
         # Los modelos de los guardrails se cargan en segundo plano al arrancar.
@@ -44,7 +59,7 @@ def crear_app(
 
     app = FastAPI(
         title="Copiloto ERP TYASA (demo)",
-        version="0.7.0",
+        version="0.9.0",
         description="Copiloto conversacional sobre un ERP simulado. **Datos sintéticos**: no "
         "representan cifras de TYASA.",
         lifespan=ciclo,
