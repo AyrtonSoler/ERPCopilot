@@ -34,7 +34,7 @@ function Cita({
       className={`mx-0.5 rounded px-1 align-baseline font-mono text-[11px] ${
         sinRespaldo
           ? "bg-red-50 text-red-700 ring-1 ring-red-200"
-          : `text-sky-800 ring-1 ring-sky-200 hover:bg-sky-100 ${abierta ? "bg-sky-100" : "bg-sky-50"}`
+          : `text-blue-800 ring-1 ring-blue-200 hover:bg-blue-100 ${abierta ? "bg-blue-100" : "bg-blue-50"}`
       }`}
       title={sinRespaldo ? "Cita no encontrada entre las fuentes de este turno" : "Ver el fragmento citado"}
     >
@@ -84,7 +84,7 @@ function FichaFuente({ cita, fragmento, cerrar }: { cita: string; fragmento?: Fr
         <>
           {fragmento.sospechoso && (
             <p className="mt-1 rounded bg-red-50 px-1 text-red-700">
-              Este fragmento contiene instrucciones; se trató como dato, no como orden.
+              Contenido sospechoso: contiene instrucciones. Se muestra solo como referencia.
             </p>
           )}
           <div className="respuesta mt-1 max-h-56 overflow-y-auto text-xs">
@@ -94,7 +94,7 @@ function FichaFuente({ cita, fragmento, cerrar }: { cita: string; fragmento?: Fr
           </div>
         </>
       ) : (
-        <p className="mt-1">El verificador no encontró esta cita entre los documentos consultados en este turno.</p>
+        <p className="mt-1">Cita no encontrada entre los documentos consultados.</p>
       )}
     </aside>
   );
@@ -125,13 +125,13 @@ export function TextoRespuesta({
       }
       if (href?.startsWith("/")) {
         return (
-          <Link to={href} className="text-sky-700 underline">
+          <Link to={href} className="text-blue-700 underline">
             {children}
           </Link>
         );
       }
       return (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="text-sky-700 underline">
+        <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">
           {children}
         </a>
       );

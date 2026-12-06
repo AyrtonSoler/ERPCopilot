@@ -1,16 +1,18 @@
 /**
- * Dashboard de inicio. Las tarjetas las decide el servidor según el rol
- * (`GET /erp/inicio`): un vendedor ve su cartera, el COO ve operación, etc.
+ * Inicio por rol. Los indicadores los decide el servidor (`GET /erp/inicio`):
+ * un vendedor ve su cartera, el COO ve operación, etc. Si el rol aprueba
+ * transacciones, debajo aparecen las que esperan su aprobación.
  */
 
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { api } from "../api/cliente";
-import type { Inicio as DatosInicio, Tarjeta } from "../api/tipos";
+import type { Inicio as DatosInicio, Tarjeta, Transaccion } from "../api/tipos";
 import { useSesion } from "../sesion/Sesion";
-import { AREAS, Aviso, Cargando, DatosSinteticos, nombreNivel } from "../ui/comunes";
-import { formatoFecha, formatoMetrica, formatoPorcentaje, variacion } from "../ui/formato";
+import { Aviso, EncabezadoPagina, Insignia } from "../ui/comunes";
+import { formatoFecha, formatoMetrica, formatoPorcentaje, periodoCorto, variacion } from "../ui/formato";
 
 // Métricas en las que subir es malo (para el color de la variación).
 const MENOS_ES_MEJOR = new Set([
@@ -24,31 +26,94 @@ const MENOS_ES_MEJOR = new Set([
 function TarjetaMetrica({ t }: { t: Tarjeta }) {
   const v = variacion(t.valor, t.anterior);
   const bueno = v === null ? null : MENOS_ES_MEJOR.has(t.metrica) ? v < 0 : v > 0;
+  const Flecha = v === null || v === 0 ? Minus : v > 0 ? ArrowUpRight : ArrowDownRight;
   return (
-    <article className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <h3 className="text-sm font-medium text-slate-600">{t.titulo}</h3>
-      <p className="text-2xl font-semibold tabular-nums text-slate-900">
+    <article className="flex flex-col rounded-lg border border-slate-200 bg-white p-4">
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="text-sm text-slate-600">{t.titulo}</h3>
+        <span className="text-xs text-slate-400">{periodoCorto(t.periodo)}</span>
+      </div>
+      <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
         {formatoMetrica(t.valor, t.unidad, true)}
       </p>
-      <p className="text-xs text-slate-500">{t.periodo}</p>
-      {v !== null && (
-        <p className={`text-xs font-medium ${bueno ? "text-emerald-700" : "text-red-700"}`}>
-          {v > 0 ? "▲" : v < 0 ? "▼" : "■"} {formatoPorcentaje(Math.abs(v))} vs {t.periodo_anterior}
-          <span className="font-normal text-slate-500">
-            {" "}
-            ({formatoMetrica(t.anterior, t.unidad, true)})
-          </span>
-        </p>
-      )}
-      {t.alcance_aplicado && (
-        <p className="text-xs text-sky-700">Alcance: {t.alcance_aplicado}</p>
-      )}
+      <div className="mt-2 flex min-h-5 items-center gap-2 text-xs">
+        {v !== null && (
+          <>
+            <span
+              className={`inline-flex items-center gap-0.5 rounded px-1 py-0.5 font-medium tabular-nums ${
+                bueno ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+              }`}
+            >
+              <Flecha className="h-3 w-3" aria-hidden />
+              {formatoPorcentaje(Math.abs(v))}
+            </span>
+            <span className="text-slate-500">
+              vs. {periodoCorto(t.periodo_anterior)} ({formatoMetrica(t.anterior, t.unidad, true)})
+            </span>
+          </>
+        )}
+        {t.alcance_aplicado && v === null && <span className="text-slate-500">{t.alcance_aplicado}</span>}
+      </div>
     </article>
   );
 }
 
+function Esqueleto() {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-hidden>
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="h-[7.5rem] animate-pulse rounded-lg border border-slate-200 bg-white" />
+      ))}
+    </div>
+  );
+}
+
+const TIPOS: Record<string, string> = {
+  crear_pedido: "Pedido",
+  registrar_pago: "Pago",
+  transferir_inventario: "Transferencia",
+};
+
+function Pendientes() {
+  const [lista, setLista] = useState<Transaccion[] | null>(null);
+  useEffect(() => {
+    api
+      .transacciones("pendiente")
+      .then(setLista)
+      .catch(() => setLista([]));
+  }, []);
+  if (!lista) return null;
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white">
+      <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <h2 className="text-sm font-semibold text-slate-900">Pendientes de aprobación</h2>
+        <Link to="/transacciones" className="inline-flex items-center gap-1 text-sm text-blue-700 hover:underline">
+          Ver todas <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </Link>
+      </header>
+      {lista.length === 0 ? (
+        <p className="px-4 py-6 text-center text-sm text-slate-500">No hay transacciones pendientes.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {lista.slice(0, 5).map((t) => (
+            <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+              <span className="flex min-w-0 items-center gap-2">
+                <Insignia>{TIPOS[t.tipo] ?? t.tipo}</Insignia>
+                <span className="truncate text-slate-800">{t.resumen}</span>
+              </span>
+              <span className="shrink-0 text-xs text-slate-500">
+                Vence {new Date(t.expira_en).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function Inicio() {
-  const { usuario, menu } = useSesion();
+  const { usuario } = useSesion();
   const [datos, setDatos] = useState<DatosInicio | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,68 +125,32 @@ export function Inicio() {
   }, []);
 
   if (!usuario) return null;
-  const pantallas = menu.filter((p) => p.clave !== "inicio");
+  const transacciona = Object.values(usuario.accesos).some((a) => a.transaccion);
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">Hola, {usuario.nombre.split(" ")[0]}</h1>
-          <p className="text-sm text-slate-600">
+      <EncabezadoPagina
+        titulo="Inicio"
+        subtitulo={
+          <>
             {usuario.rol_nombre}
-            {datos && <> · Corte al {formatoFecha(datos.fecha_corte)}</>}
-          </p>
-        </div>
-        <DatosSinteticos />
-      </header>
+            {datos && <> · Datos al {formatoFecha(datos.fecha_corte)}</>}
+          </>
+        }
+      />
 
       {error && <Aviso tono="error">{error}</Aviso>}
-      {!datos && !error && <Cargando />}
-      {datos && datos.tarjetas.length === 0 && (
-        <Aviso>Tu rol no tiene indicadores en el inicio. Pregunta al copiloto.</Aviso>
+      {!datos && !error && <Esqueleto />}
+      {datos && datos.tarjetas.length === 0 && <Aviso>Tu rol no tiene indicadores en el inicio.</Aviso>}
+      {datos && datos.tarjetas.length > 0 && (
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Indicadores">
+          {datos.tarjetas.map((t) => (
+            <TarjetaMetrica key={t.metrica} t={t} />
+          ))}
+        </section>
       )}
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Indicadores">
-        {datos?.tarjetas.map((t) => <TarjetaMetrica key={t.metrica} t={t} />)}
-      </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Pantallas</h2>
-          {pantallas.length === 0 && (
-            <p className="text-sm text-slate-600">
-              Tu rol consulta solo información agregada: usa el copiloto para preguntar.
-            </p>
-          )}
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {pantallas.map((p) => (
-              <li key={p.clave}>
-                <Link
-                  to={p.ruta}
-                  className="block rounded-md border border-slate-200 bg-white px-3 py-2 text-sm hover:border-sky-400"
-                >
-                  <span className="block text-xs text-slate-500">{AREAS[p.area] ?? p.area}</span>
-                  {p.titulo}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Tus accesos</h2>
-          <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-white text-sm">
-            {Object.entries(usuario.accesos).map(([area, a]) => (
-              <li key={area} className="flex items-center justify-between gap-2 px-3 py-2">
-                <span>{AREAS[area] ?? area}</span>
-                <span className="text-slate-600">
-                  {nombreNivel(a.nivel)}
-                  {a.transaccion && <span className="ml-2 text-emerald-700">· transacciones</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      {transacciona && <Pendientes />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatoCelda, formatoFecha, formatoMetrica, variacion } from "./formato";
+import { formatoCelda, formatoFecha, formatoMetrica, iniciales, periodoCorto, variacion } from "./formato";
 
 // Intl usa espacios no separables; se normalizan para comparar.
 const n = (s: string) => s.replace(/\s/g, " ");
@@ -28,5 +28,18 @@ describe("formato", () => {
     expect(variacion(90, -100)).toBeCloseTo(1.9);
     expect(variacion(1, 0)).toBeNull();
     expect(variacion(null, 5)).toBeNull();
+  });
+});
+
+describe("periodoCorto", () => {
+  it("abrevia meses, trimestres y el acumulado", () => {
+    expect(periodoCorto("este mes (2026-11-01 a 2026-11-30)")).toBe("nov 2026");
+    expect(periodoCorto("este trimestre (2026-10-01 a 2026-12-31)")).toBe("oct – dic 2026");
+    expect(periodoCorto("todo el historial")).toBe("Acumulado");
+    expect(periodoCorto("últimos 90 días (2026-09-02 a 2026-11-30)")).toBe("2 sep – 30 nov 2026");
+    expect(periodoCorto("algo raro")).toBe("algo raro");
+  });
+  it("toma las iniciales de nombre y apellido", () => {
+    expect(iniciales("Ricardo Méndez Ortiz")).toBe("RM");
   });
 });

@@ -12,12 +12,31 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router";
 
+import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
+
 import { ErrorApi, api } from "../api/cliente";
 import type { FiltroPantalla, PantallaMenu, ResultadoPantalla } from "../api/tipos";
-import { Aviso, Cargando, DatosSinteticos } from "../ui/comunes";
+import { Aviso, BOTON, CAMPO, Cargando, EncabezadoPagina, Insignia } from "../ui/comunes";
 import { esNumerica, formatoCelda } from "../ui/formato";
 
 const POR_PAGINA = 50;
+
+/** Tono de la insignia de estatus (pedidos, órdenes de producción y de compra). */
+const TONO_ESTATUS: Record<string, "info" | "exito" | "neutro" | "alerta"> = {
+  abierto: "info",
+  abierta: "info",
+  programada: "info",
+  en_proceso: "alerta",
+  surtido_parcial: "alerta",
+  parcial: "alerta",
+  entregado: "exito",
+  completada: "exito",
+  recibida: "exito",
+  cancelado: "neutro",
+  cancelada: "neutro",
+};
+
+const textoEstatus = (v: string) => (v.charAt(0).toUpperCase() + v.slice(1)).replace(/_/g, " ");
 
 /** Filtros de la URL que la pantalla reconoce (el resto se ignora). */
 export function filtrosDeUrl(params: URLSearchParams, pantalla: PantallaMenu): Record<string, string> {
@@ -39,27 +58,28 @@ function CampoFiltro({
   cambiar: (v: string) => void;
 }) {
   const id = `filtro-${f.nombre}`;
-  const base =
-    "w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-sky-500 focus:outline-none";
   if (f.tipo === "si") {
     return (
-      <label htmlFor={id} className="flex items-center gap-2 self-end py-1.5 text-sm text-slate-700">
+      <label
+        htmlFor={id}
+        className="flex h-[34px] cursor-pointer items-center gap-2 self-end rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-700 shadow-sm hover:bg-slate-50"
+      >
         <input
           id={id}
           type="checkbox"
           checked={valor === "si"}
           onChange={(e) => cambiar(e.target.checked ? "si" : "")}
-          className="h-4 w-4 accent-sky-700"
+          className="h-4 w-4 accent-blue-700"
         />
         {f.etiqueta}
       </label>
     );
   }
   return (
-    <label htmlFor={id} className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+    <label htmlFor={id} className="flex min-w-[10rem] flex-col gap-1 text-xs font-medium text-slate-600">
       {f.etiqueta}
       {f.tipo === "opciones" ? (
-        <select id={id} value={valor} onChange={(e) => cambiar(e.target.value)} className={base}>
+        <select id={id} value={valor} onChange={(e) => cambiar(e.target.value)} className={CAMPO}>
           <option value="">Todos</option>
           {f.opciones.map((o) => (
             <option key={o.valor} value={o.valor}>
@@ -68,15 +88,20 @@ function CampoFiltro({
           ))}
         </select>
       ) : (
-        <input
-          id={id}
-          type={f.tipo === "fecha" ? "date" : "search"}
-          value={valor}
-          placeholder={f.ayuda}
-          maxLength={100}
-          onChange={(e) => cambiar(e.target.value)}
-          className={base}
-        />
+        <span className="relative">
+          {f.tipo !== "fecha" && (
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          )}
+          <input
+            id={id}
+            type={f.tipo === "fecha" ? "date" : "search"}
+            value={valor}
+            placeholder={f.ayuda}
+            maxLength={100}
+            onChange={(e) => cambiar(e.target.value)}
+            className={`${CAMPO} ${f.tipo !== "fecha" ? "pl-8" : ""}`}
+          />
+        </span>
       )}
     </label>
   );
@@ -142,19 +167,19 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
   const paginas = datos ? Math.max(1, Math.ceil(datos.total / datos.por_pagina)) : 1;
   const hayFiltros = Object.keys(filtros).length > 0;
 
+  const desde = datos ? (pagina - 1) * datos.por_pagina + 1 : 0;
+  const hasta = datos ? Math.min(datos.total, pagina * datos.por_pagina) : 0;
+  const entero = (n: number) => n.toLocaleString("es-MX");
+
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold text-slate-900">{pantalla.titulo}</h1>
-        <DatosSinteticos />
-      </header>
+      <EncabezadoPagina
+        titulo={pantalla.titulo}
+        subtitulo={datos ? `${entero(datos.total)} registros${hayFiltros ? " con los filtros aplicados" : ""}` : undefined}
+      />
 
       {pantalla.filtros.length > 0 && (
-        <form
-          onSubmit={aplicar}
-          className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-3 lg:grid-cols-4"
-          aria-label="Filtros"
-        >
+        <form onSubmit={aplicar} className="flex flex-wrap items-end gap-3" aria-label="Filtros">
           {pantalla.filtros.map((f) => (
             <CampoFiltro
               key={f.nombre}
@@ -163,19 +188,12 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
               cambiar={(v) => setBorrador((b) => ({ ...b, [f.nombre]: v }))}
             />
           ))}
-          <div className="col-span-2 flex items-end gap-2 sm:col-span-1">
-            <button
-              type="submit"
-              className="rounded-md bg-sky-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-800"
-            >
-              Filtrar
+          <div className="flex items-end gap-1">
+            <button type="submit" className={BOTON.primario}>
+              Aplicar
             </button>
             {hayFiltros && (
-              <button
-                type="button"
-                onClick={() => setParams(new URLSearchParams())}
-                className="rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
-              >
+              <button type="button" onClick={() => setParams(new URLSearchParams())} className={BOTON.fantasma}>
                 Limpiar
               </button>
             )}
@@ -183,32 +201,32 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
         </form>
       )}
 
-      {datos?.alcance_aplicado && (
-        <Aviso>Solo ves registros de tu alcance: {datos.alcance_aplicado}.</Aviso>
-      )}
-      {datos && datos.campos_ocultos.length > 0 && (
-        <Aviso tono="alerta">
-          Columnas ocultas por tu nivel de acceso: {datos.campos_ocultos.join(", ")}.
-        </Aviso>
+      {datos && (datos.alcance_aplicado || datos.campos_ocultos.length > 0) && (
+        <p className="flex items-center gap-1.5 text-xs text-slate-500">
+          <Info className="h-3.5 w-3.5" aria-hidden />
+          {datos.alcance_aplicado && <span>Mostrando {datos.alcance_aplicado}.</span>}
+          {datos.campos_ocultos.length > 0 && (
+            <span>Columnas no disponibles para tu rol: {datos.campos_ocultos.join(", ")}.</span>
+          )}
+        </p>
       )}
       {error && <Aviso tono="error">{error}</Aviso>}
       {cargando && !datos && <Cargando />}
 
       {datos && (
-        <section className={`flex flex-col gap-2 ${cargando ? "opacity-60" : ""}`}>
-          <p className="text-sm text-slate-600" aria-live="polite">
-            {datos.total.toLocaleString("es-MX")} registros
-            {hayFiltros && " con los filtros aplicados"}
-          </p>
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-            <table className="min-w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+        <section
+          className={`overflow-hidden rounded-lg border border-slate-200 bg-white transition-opacity ${cargando ? "opacity-60" : ""}`}
+          aria-live="polite"
+        >
+          <div className="max-h-[calc(100dvh-17rem)] overflow-auto">
+            <table className="min-w-full text-[13px]">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs text-slate-500 shadow-[inset_0_-1px_0_#e2e8f0]">
                 <tr>
                   {datos.columnas.map((c) => (
                     <th
                       key={c.nombre}
                       scope="col"
-                      className={`whitespace-nowrap px-3 py-2 font-medium ${esNumerica(c.tipo) ? "text-right" : ""}`}
+                      className={`whitespace-nowrap px-3 py-2.5 font-medium ${esNumerica(c.tipo) ? "text-right" : ""}`}
                     >
                       {c.etiqueta}
                     </th>
@@ -218,8 +236,8 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
               <tbody className="divide-y divide-slate-100">
                 {datos.filas.length === 0 && (
                   <tr>
-                    <td colSpan={datos.columnas.length} className="px-3 py-6 text-center text-slate-500">
-                      Sin registros.
+                    <td colSpan={datos.columnas.length} className="px-3 py-12 text-center text-sm text-slate-500">
+                      No hay registros que coincidan con los filtros.
                     </td>
                   </tr>
                 )}
@@ -228,11 +246,19 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
                     {datos.columnas.map((c) => (
                       <td
                         key={c.nombre}
-                        className={`whitespace-nowrap px-3 py-1.5 ${esNumerica(c.tipo) ? "text-right tabular-nums" : ""} ${
-                          c.tipo === "booleano" && f[c.nombre] ? "font-medium text-red-700" : ""
-                        }`}
+                        className={`whitespace-nowrap px-3 py-2 text-slate-800 ${esNumerica(c.tipo) ? "text-right tabular-nums" : ""}`}
                       >
-                        {formatoCelda(f[c.nombre], c.tipo)}
+                        {c.nombre === "estatus" && typeof f[c.nombre] === "string" ? (
+                          <Insignia tono={TONO_ESTATUS[f[c.nombre] as string] ?? "neutro"}>
+                            {textoEstatus(f[c.nombre] as string)}
+                          </Insignia>
+                        ) : c.tipo === "booleano" ? (
+                          f[c.nombre] ? (
+                            <Insignia tono="error">{c.etiqueta}</Insignia>
+                          ) : null
+                        ) : (
+                          formatoCelda(f[c.nombre], c.tipo)
+                        )}
                       </td>
                     ))}
                   </tr>
@@ -240,27 +266,37 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
               </tbody>
             </table>
           </div>
-          {paginas > 1 && (
-            <nav className="flex items-center justify-end gap-2 text-sm" aria-label="Paginación">
-              <button
-                type="button"
-                disabled={pagina <= 1}
-                onClick={() => irAPagina(pagina - 1)}
-                className="rounded-md border border-slate-300 px-2 py-1 disabled:opacity-40"
-              >
-                Anterior
-              </button>
-              <span className="text-slate-600">
-                Página {pagina} de {paginas}
+          {datos.total > 0 && (
+            <nav
+              className="flex items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-sm text-slate-600"
+              aria-label="Paginación"
+            >
+              <span className="tabular-nums">
+                {entero(desde)}–{entero(hasta)} de {entero(datos.total)}
               </span>
-              <button
-                type="button"
-                disabled={pagina >= paginas}
-                onClick={() => irAPagina(pagina + 1)}
-                className="rounded-md border border-slate-300 px-2 py-1 disabled:opacity-40"
-              >
-                Siguiente
-              </button>
+              <span className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={pagina <= 1}
+                  onClick={() => irAPagina(pagina - 1)}
+                  className={`${BOTON.icono} disabled:opacity-30`}
+                  aria-label="Página anterior"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="px-1 tabular-nums">
+                  {pagina} / {paginas}
+                </span>
+                <button
+                  type="button"
+                  disabled={pagina >= paginas}
+                  onClick={() => irAPagina(pagina + 1)}
+                  className={`${BOTON.icono} disabled:opacity-30`}
+                  aria-label="Página siguiente"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </span>
             </nav>
           )}
         </section>

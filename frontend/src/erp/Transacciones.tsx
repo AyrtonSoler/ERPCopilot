@@ -4,12 +4,13 @@
  * las propias (RLS en la base y filtro en la API).
  */
 
+import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { api } from "../api/cliente";
 import type { Transaccion } from "../api/tipos";
 import { TarjetaTransaccion } from "../chat/TarjetaTransaccion";
-import { Aviso, Cargando, DatosSinteticos } from "../ui/comunes";
+import { Aviso, BOTON, Cargando, EncabezadoPagina } from "../ui/comunes";
 
 const FILTROS = [
   { valor: "", etiqueta: "Todas" },
@@ -44,13 +45,22 @@ export function Transacciones() {
   const lista = vigente ? resultado.lista : null;
   const error = vigente ? resultado.error : null;
 
+  const fecha = (iso: string) =>
+    new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold text-slate-900">Mis transacciones</h1>
-        <DatosSinteticos />
-      </header>
-      <div className="flex flex-wrap gap-1" role="tablist" aria-label="Estatus">
+      <EncabezadoPagina
+        titulo="Transacciones"
+        subtitulo="Pedidos, pagos y transferencias propuestos desde el copiloto"
+        acciones={
+          <button type="button" onClick={() => setRecargas((n) => n + 1)} className={BOTON.secundario}>
+            <RefreshCw className="h-4 w-4" aria-hidden />
+            Actualizar
+          </button>
+        }
+      />
+      <div className="inline-flex w-fit rounded-md border border-slate-200 bg-white p-0.5" role="tablist" aria-label="Estatus">
         {FILTROS.map((f) => (
           <button
             key={f.valor}
@@ -58,30 +68,32 @@ export function Transacciones() {
             role="tab"
             aria-selected={estatus === f.valor}
             onClick={() => setEstatus(f.valor)}
-            className={`rounded-full px-3 py-1 text-sm ${
-              estatus === f.valor ? "bg-slate-800 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"
+            className={`rounded px-3 py-1 text-sm transition-colors ${
+              estatus === f.valor ? "bg-slate-900 font-medium text-white" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             {f.etiqueta}
           </button>
         ))}
-        <button type="button" onClick={() => setRecargas((n) => n + 1)} className="ml-auto px-2 text-sm text-sky-700 hover:underline">
-          Actualizar
-        </button>
       </div>
       {error && <Aviso tono="error">{error}</Aviso>}
       {!lista && !error && <Cargando />}
       {lista?.length === 0 && (
-        <Aviso>No hay transacciones con ese estatus. Pídele una al copiloto (p. ej. un pedido o un pago).</Aviso>
+        <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-12 text-center">
+          <p className="text-sm font-medium text-slate-900">Sin transacciones</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {estatus === "pendiente" ? "No tienes transacciones pendientes de aprobación." : "No hay transacciones con este estatus."}
+          </p>
+        </div>
       )}
-      <ul className="grid gap-3 xl:grid-cols-2">
+      <ul className="grid gap-4 xl:grid-cols-2">
         {lista?.map((t) => (
-          <li key={t.id}>
+          <li key={t.id} className="flex flex-col gap-1">
             <TarjetaTransaccion datos={{ ...t, tipo: t.tipo }} />
-            <p className="mt-1 text-xs text-slate-500">
-              Creada {new Date(t.creada_en).toLocaleString("es-MX")}
-              {t.estatus === "pendiente" && <> · expira {new Date(t.expira_en).toLocaleTimeString("es-MX")}</>}
-              {t.motivo && <> · motivo: {t.motivo}</>}
+            <p className="px-1 text-xs text-slate-500">
+              Creada {fecha(t.creada_en)}
+              {t.estatus === "pendiente" && <> · vence {fecha(t.expira_en)}</>}
+              {t.motivo && <> · {t.motivo}</>}
             </p>
           </li>
         ))}
