@@ -75,6 +75,18 @@ class EventoTabla(BaseModel):
     truncado: bool = False
     sql: str = Field(description="Para el botón 'ver consulta'.")
     parametros: list[Any] = Field(default_factory=list)
+    consulta: dict[str, Any] | None = Field(
+        default=None, description="Consulta estructurada, para fijar la tabla en el inicio."
+    )
+
+
+class EventoTablero(BaseModel):
+    """Se agregó o quitó una gráfica del inicio del usuario."""
+
+    tipo: Literal["tablero"] = "tablero"
+    accion: Literal["agregado", "quitado"]
+    id_widget: str
+    titulo: str
 
 
 class EventoGrafica(BaseModel):
@@ -203,6 +215,7 @@ Evento = Annotated[
     | EventoToken
     | EventoHerramienta
     | EventoTabla
+    | EventoTablero
     | EventoGrafica
     | EventoEnlace
     | EventoTransaccion

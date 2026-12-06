@@ -6,7 +6,8 @@ mismas funciones las exponen el servidor MCP (backend/mcp_servers) y las
 pruebas, sin duplicar lógica.
 
 Una herramienta se ofrece a un rol solo si:
-- es genérica (sin área): consultar_metrica, describir_catalogo, navegar_a;
+- es genérica (sin área): consultar_metrica, describir_catalogo, navegar_a y
+  las del tablero personal (agregar_al_tablero, quitar_del_tablero);
 - o el rol tiene cargado el paquete de su área;
 - y, si consulta entidades concretas, el nivel no es A (solo agregados);
 - y, si es una transacción, el rol tiene permiso de transacción en el área.
@@ -168,5 +169,6 @@ def cargar_herramientas() -> dict[str, Herramienta]:
     from backend.packs.ventas import transaction as _vt  # noqa: F401
     from backend.rag import tools as _rag  # noqa: F401
     from backend.tools import genericas as _g  # noqa: F401
+    from backend.tools import tablero as _t  # noqa: F401
 
     return REGISTRO

@@ -193,3 +193,25 @@ def test_chat_respeta_el_presupuesto_diario(api, conn_admin, monkeypatch):
     assert (
         api.post("/chat", json={"mensaje": "hola"}, headers=_login(api, "coo")).status_code == 200
     )
+
+
+def test_fijar_y_quitar_del_inicio(api):
+    h = _login(api, "cfo")
+    consulta = {"metricas": ["toneladas_vendidas"], "dimensiones": ["familia"]}
+    r = api.post("/erp/tablero", headers=h, json={"titulo": "Toneladas por familia",
+                                                  "consulta": consulta})  # fmt: skip
+    assert r.status_code == 201, r.text
+    wid = r.json()["id"]
+    (w,) = [w for w in api.get("/erp/inicio", headers=h).json()["widgets"] if w["id"] == wid]
+    assert w["tabla"]["filas"] and w["opcion"]
+    # Otro usuario no puede quitarla; su dueño sí.
+    assert api.delete(f"/erp/tablero/{wid}", headers=_login(api, "coo")).status_code == 404
+    assert api.delete(f"/erp/tablero/{wid}", headers=h).status_code == 204
+    assert all(w["id"] != wid for w in api.get("/erp/inicio", headers=h).json()["widgets"])
+
+
+def test_fijar_respeta_permisos(api):
+    h = _login(api, "vendedor")
+    consulta = {"metricas": ["margen_pct"], "dimensiones": ["cliente"]}
+    r = api.post("/erp/tablero", headers=h, json={"titulo": "Margen", "consulta": consulta})
+    assert r.status_code in (403, 422)

@@ -75,6 +75,13 @@ CREATE POLICY propias_transacciones ON erp.transacciones_pendientes
     USING (usuario_id = nullif(current_setting('app.usuario_id', true), '')::integer)
     WITH CHECK (usuario_id = nullif(current_setting('app.usuario_id', true), '')::integer);
 
+-- Tablero personal: cada usuario ve, agrega y quita solo sus propias gráficas.
+GRANT INSERT, DELETE ON erp.tablero_personal TO erp_app;
+ALTER TABLE erp.tablero_personal ENABLE ROW LEVEL SECURITY;
+CREATE POLICY propio_tablero ON erp.tablero_personal
+    USING (usuario_id = nullif(current_setting('app.usuario_id', true), '')::integer)
+    WITH CHECK (usuario_id = nullif(current_setting('app.usuario_id', true), '')::integer);
+
 -- Folio del siguiente pedido (PV-AAAA-NNNNNN). Corre con los permisos del dueño
 -- porque, con RLS, un vendedor solo ve sus pedidos y calcularía un folio
 -- repetido. Solo devuelve el consecutivo; el candado evita folios duplicados

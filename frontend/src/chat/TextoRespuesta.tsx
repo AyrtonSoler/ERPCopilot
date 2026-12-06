@@ -34,7 +34,7 @@ function Cita({
       className={`mx-0.5 rounded px-1 align-baseline font-mono text-[11px] ${
         sinRespaldo
           ? "bg-red-50 text-red-700 ring-1 ring-red-200"
-          : `text-blue-800 ring-1 ring-blue-200 hover:bg-blue-100 ${abierta ? "bg-blue-100" : "bg-blue-50"}`
+          : `text-marca-800 ring-1 ring-marca-200 hover:bg-marca-100 ${abierta ? "bg-marca-100" : "bg-marca-50"}`
       }`}
       title={sinRespaldo ? "Cita no encontrada entre las fuentes de este turno" : "Ver el fragmento citado"}
     >
@@ -125,13 +125,13 @@ export function TextoRespuesta({
       }
       if (href?.startsWith("/")) {
         return (
-          <Link to={href} className="text-blue-700 underline">
+          <Link to={href} className="text-marca-700 underline">
             {children}
           </Link>
         );
       }
       return (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">
+        <a href={href} target="_blank" rel="noopener noreferrer" className="text-marca-700 underline">
           {children}
         </a>
       );
