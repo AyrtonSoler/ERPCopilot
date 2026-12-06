@@ -1,7 +1,7 @@
 # Comandos del proyecto. Requiere uv (https://docs.astral.sh/uv/) y Docker.
 .PHONY: setup db seed ingest validate test test-llm test-modelos lint fmt api chat openapi \
 	front-setup front front-test front-lint front-build docker-up docker-seed \
-	eval eval-humana eval-humana-agregar eval-comparar operacion observabilidad
+	eval eval-humana eval-humana-calificar eval-humana-agregar eval-comparar operacion observabilidad
 
 setup:          ## Instala dependencias de Python y del front
 	uv sync
@@ -35,6 +35,10 @@ eval:           ## Evaluación: make eval MODEL=cloud|local|hybrid [CONJUNTOS=a,
 
 eval-humana:    ## Exporta 20 respuestas y las plantillas CSV para 2-3 evaluadores
 	uv run python -m eval.human.exportar $(if $(CORRIDA),$(CORRIDA))
+
+eval-humana-calificar: ## Página para calificar las 20 respuestas en el navegador (descarga el CSV)
+	uv run python -m eval.human.calificar
+	@echo "Abre eval/human/calificar.html en el navegador"
 
 eval-humana-agregar: ## Agrega las calificaciones humanas en eval/human/agregado.md
 	uv run python -m eval.human.agregar
