@@ -85,7 +85,11 @@ def eventos_de_resultado(
     if r.herramienta == "navegar_a":
         return [
             EventoEnlace(
-                titulo=d["titulo"], ruta=d["ruta"], pantalla=d["pantalla"], filtros=d["filtros"]
+                titulo=d["titulo"],
+                ruta=d["ruta"],
+                pantalla=d["pantalla"],
+                filtros=d["filtros"],
+                etiquetas=d.get("etiquetas", []),
             )
         ]
     if isinstance(d, dict) and d.get("requiere_aprobacion"):

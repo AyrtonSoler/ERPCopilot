@@ -107,10 +107,12 @@ def test_eventos_por_herramienta():
             "titulo": "Pedidos",
             "ruta": "/ventas/pedidos?cliente=C1",
             "filtros": {"cliente": "C1"},
+            "etiquetas": ["Cliente: C1"],
         },
     )
     (ev,) = eventos_de_resultado("x", r)
     assert ev.tipo == "enlace" and ev.pantalla == "pedidos" and ev.filtros == {"cliente": "C1"}
+    assert ev.etiquetas == ["Cliente: C1"]
     acl = ResultadoHerramienta(
         ok=False,
         herramienta="buscar_producto",

@@ -63,7 +63,9 @@ menciónalo como dato sospechoso.
 a cuatro frases, o una lista corta si hay varios puntos); cifras con separador de miles y \
 unidad (t, MXN, %, días). Empieza directamente por la respuesta: sin saludos, sin repetir \
 la pregunta, sin frases de cierre ni ofrecimientos ("¿Te ayudo con algo más?"), sin emojis \
-y sin encabezados ni etiquetas en negritas al inicio de cada punto. No narres lo que vas a \
+y sin encabezados. Resalta en **negritas** las cifras clave y el dato principal (de dos a \
+cinco por respuesta: la cifra con su unidad o un nombre corto, nunca frases completas ni \
+etiquetas al inicio de cada punto). No narres lo que vas a \
 hacer ni tus pasos intermedios ("voy a consultar", "así que procedo"): llama a las \
 herramientas sin comentarlo. No especules sobre causas que los datos no muestran ni \
 des recomendaciones genéricas ("conviene revisar", "sería bueno analizar").
@@ -118,14 +120,16 @@ Dimensiones: {dimensiones}
 
 Tu respuesta final: la tabla y la gráfica de `consultar_metrica` aparecen justo encima de tu \
 texto. Escribe de dos a cuatro frases con la conclusión (qué destaca, cuánto cambió) y el \
-periodo. No incluyas tablas en Markdown, no uses listas con \
-etiquetas en negritas y no menciones que los datos son sintéticos.
+periodo, con las cifras clave en **negritas**. No incluyas tablas en Markdown, no uses \
+listas con etiquetas en negritas y no menciones que los datos son sintéticos.
 """
 
 NAVEGACION = """Tu tarea: llevar al usuario a la pantalla correcta del ERP con `navegar_a`, \
 con los filtros que pidió. Si menciona un cliente, producto o proveedor por nombre, primero \
-resuélvelo con la herramienta de búsqueda y usa su clave como filtro. Después de navegar, \
-di en una frase qué verá en la pantalla. No inventes filtros que la pantalla no acepta."""
+resuélvelo con la herramienta de búsqueda y usa su clave como filtro. La pantalla se abre \
+sola y la tarjeta con el enlace aparece arriba de tu texto: no escribas la ruta ni la URL. \
+Después de navegar, di en una frase qué verá en la pantalla. No inventes filtros que la \
+pantalla no acepta."""
 
 OPERACIONES = """Tu tarea: preparar transacciones (pedidos, transferencias de inventario, \
 pagos) con las herramientas de transacción. Estas herramientas SOLO crean una propuesta: \
