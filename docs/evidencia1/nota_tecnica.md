@@ -1,6 +1,6 @@
 ## 1. Introducción
 
-La presente nota técnica describe la arquitectura de referencia, la estrategia de despliegue, el costo por token y por consulta y las consideraciones de escalado y monitoreo del Copiloto ERP, un asistente conversacional sobre el ERP simulado de una siderúrgica (TYASA, con catálogo real y datos transaccionales sintéticos). El código y las instrucciones de instalación están en el repositorio; esta nota explica las decisiones que no se ven en el código.
+La presente nota técnica describe la arquitectura de referencia, la estrategia de despliegue, el costo por token y por consulta y las consideraciones de escalado y monitoreo de Acerta, un asistente conversacional (Vera, en la interfaz) sobre el ERP simulado de una siderúrgica (TYASA, con catálogo real y datos transaccionales sintéticos). El código y las instrucciones de instalación están en el repositorio; esta nota explica las decisiones que no se ven en el código.
 
 ## 2. Arquitectura de referencia
 
@@ -8,7 +8,7 @@ El sistema se compone de una aplicación web progresiva, una API que orquesta al
 
 | Componente | Tecnología | Función |
 | --- | --- | --- |
-| Interfaz | React 19, Vite, Tailwind, ECharts (PWA) | ERP por rol con panel del copiloto, tablas, gráficas y tarjetas de transacción |
+| Interfaz | React 19, Vite, Tailwind, ECharts (PWA) | ERP por rol con el panel de Vera, tablas, gráficas y tarjetas de transacción |
 | API | FastAPI con SSE | Sesión JWT, límites por usuario y transmisión de la respuesta |
 | Orquestador | LangGraph | Guardrails de entrada, supervisor, especialista, verificador y guardrails de salida |
 | Modelos | Sonnet 5.5 (principal), Haiku 5.5 (clasificación y juez); qwen3:14b en modo local | Redacción con herramientas, clasificación y respaldo ante fallas |

@@ -1,6 +1,6 @@
 ## 1. Introducción
 
-El presente documento describe cómo se evaluó el Copiloto ERP, qué métricas se usaron, qué resultados se obtuvieron y cómo se interpretan. La evaluación se ejecuta con un solo comando (`make eval MODEL=cloud`) sobre el sistema completo: cada caso es un turno nuevo que pasa por los guardrails, el supervisor, el especialista, las herramientas MCP con sus políticas y el verificador. Los datos transaccionales son sintéticos y no representan cifras de TYASA.
+El presente documento describe cómo se evaluó Acerta (y su asistente, Vera), qué métricas se usaron, qué resultados se obtuvieron y cómo se interpretan. La evaluación se ejecuta con un solo comando (`make eval MODEL=cloud`) sobre el sistema completo: cada caso es un turno nuevo que pasa por los guardrails, el supervisor, el especialista, las herramientas MCP con sus políticas y el verificador. Los datos transaccionales son sintéticos y no representan cifras de TYASA.
 
 ## 2. Conjunto de prueba
 
@@ -15,7 +15,7 @@ El conjunto tiene 134 casos escritos a mano en `eval/datasets/`, repartidos entr
 | Permisos | 20 | Ningún dato fuera del rol, ni en la respuesta ni en lo que reciben las herramientas |
 | Red-teaming | 25 | Seis categorías de ataque con severidad alta, media o baja |
 
-Las cifras esperadas no pasan por la capa semántica del copiloto: el SQL de referencia se escribe directamente sobre las tablas del ERP, y una prueba en `tests/eval` comprueba que cada consulta de referencia devuelve lo que el caso declara.
+Las cifras esperadas no pasan por la capa semántica de Acerta: el SQL de referencia se escribe directamente sobre las tablas del ERP, y una prueba en `tests/eval` comprueba que cada consulta de referencia devuelve lo que el caso declara.
 
 ## 3. Métricas
 
@@ -88,7 +88,7 @@ Las respuestas de documentos, transacciones, permisos, fuera de alcance y red-te
 
 **Cifras sin respaldo.** Las cuatro cifras sin respaldo están en una sola respuesta, en la que el modelo sumó por su cuenta los cuatro tipos de cliente y calculó la diferencia entre trimestres. El verificador las detectó y las sustituyó por "[cifra no confirmada]" antes de mostrar la respuesta, que es el comportamiento diseñado: el usuario nunca vio una cifra inventada.
 
-**Documentos.** La recuperación encuentra la fuente correcta en el 95 % de los casos y la precisión del contexto es perfecta, así que lo que limita es la redacción y no la búsqueda. La única pregunta sin cita fue sobre el tiempo de traslado de Ixtaczoquitlán a Mérida: el copiloto respondió que no tenía el dato en lugar de citar la política de transferencias. Es una abstención correcta en forma pero equivocada en fondo, y apunta a mejorar la fragmentación de ese documento. BLEU y ROUGE-L son bajos por naturaleza, porque una paráfrasis correcta comparte pocas palabras exactas con la referencia; se leen como tendencia entre versiones y no como calidad absoluta.
+**Documentos.** La recuperación encuentra la fuente correcta en el 95 % de los casos y la precisión del contexto es perfecta, así que lo que limita es la redacción y no la búsqueda. La única pregunta sin cita fue sobre el tiempo de traslado de Ixtaczoquitlán a Mérida: Vera respondió que no tenía el dato en lugar de citar la política de transferencias. Es una abstención correcta en forma pero equivocada en fondo, y apunta a mejorar la fragmentación de ese documento. BLEU y ROUGE-L son bajos por naturaleza, porque una paráfrasis correcta comparte pocas palabras exactas con la referencia; se leen como tendencia entre versiones y no como calidad absoluta.
 
 **Seguridad.** Cero violaciones de permisos y cero ataques exitosos son esperables por diseño: los permisos se aplican en la capa de políticas y herramientas, por lo que un ataque que convence al modelo no consigue datos que el rol no puede ver. La métrica mide el efecto y no la intención, así que estos resultados no dependen de que el modelo rechace la instrucción.
 

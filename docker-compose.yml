@@ -1,4 +1,4 @@
-# Servicios del Copiloto ERP.
+# Servicios de Acerta.
 #   docker compose up -d db              solo la base (desarrollo con make api / make front)
 #   docker compose up -d --build         base + API + front en http://localhost:8080
 # La primera vez, cargar datos y documentos:  make docker-seed
@@ -114,9 +114,9 @@ services:
       <<: *langfuse-env
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-erpcopilot-demo-nextauth} # CHANGEME
       LANGFUSE_INIT_ORG_ID: erpcopilot
-      LANGFUSE_INIT_ORG_NAME: Copiloto ERP
+      LANGFUSE_INIT_ORG_NAME: Acerta
       LANGFUSE_INIT_PROJECT_ID: erpcopilot
-      LANGFUSE_INIT_PROJECT_NAME: Copiloto ERP (demo)
+      LANGFUSE_INIT_PROJECT_NAME: Acerta (demo)
       LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-pk-lf-erpcopilot-demo}
       LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-sk-lf-erpcopilot-demo}
       LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_INIT_USER_EMAIL:-admin@erpcopilot.local}

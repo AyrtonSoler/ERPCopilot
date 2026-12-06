@@ -1,4 +1,4 @@
-# OWASP Top 10 para aplicaciones LLM (2025) → controles del Copiloto ERP
+# OWASP Top 10 para aplicaciones LLM (2025) → controles de Acerta
 
 Cada riesgo del [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/)
 se mapea a los controles que lo mitigan, al archivo donde viven y a la prueba que los
