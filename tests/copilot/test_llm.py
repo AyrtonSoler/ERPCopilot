@@ -22,6 +22,7 @@ from backend.copilot.llm import (
     Uso,
     calcular_costo,
     cargar_config,
+    esquema_estricto,
 )
 
 PETICION = httpx2.Request("POST", "https://api.example.invalid/v1/messages")
@@ -264,3 +265,15 @@ def test_config_valida_perfiles():
     assert cfg.perfiles["cloud"]["principal"][0] == "sonnet"
     with pytest.raises(ValueError):
         EnrutadorLLM(perfil="inexistente")
+
+
+def test_esquema_estricto_cierra_objetos_anidados():
+    esquema = {
+        "type": "object",
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/A"}}},
+        "$defs": {"A": {"type": "object", "properties": {"x": {"type": "string"}}}},
+    }
+    e = esquema_estricto(esquema)
+    assert e["additionalProperties"] is False
+    assert e["$defs"]["A"]["additionalProperties"] is False
+    assert "additionalProperties" not in esquema  # no modifica el original

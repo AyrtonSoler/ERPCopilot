@@ -70,6 +70,22 @@ def test_aceptacion_varilla_por_planta_como_cfo(turno, conn_admin):
     assert fin.respuesta == "Resumen." and fin.datos_sinteticos and fin.uso.llamadas_llm == 3
 
 
+def test_la_narracion_antes_de_una_herramienta_no_queda_en_la_respuesta(turno):
+    narracion = "Voy a consultar las toneladas."
+    llm = LLMGuionado(
+        "analitica",
+        [
+            {"texto": narracion, "herramientas": [("consultar_metrica", CONSULTA_VARILLA)]},
+            {"texto": "Resumen."},
+        ],
+    )
+    eventos, _ = turno(llm, USUARIOS["cfo"], PREGUNTA)
+    (fin,) = de_tipo(eventos, "fin")
+    assert fin.respuesta == "Resumen."
+    # Lo que ya se transmitió se sustituye por el texto definitivo.
+    assert [r.texto for r in de_tipo(eventos, "reemplazo")] == ["Resumen."]
+
+
 def test_el_modelo_solo_ve_las_herramientas_del_rol_y_del_especialista(turno):
     llm = LLMGuionado("analitica", [{"texto": "ok"}])
     turno(llm, USUARIOS["vendedor"], "¿cómo va mi cartera?")
@@ -166,7 +182,7 @@ def test_fuera_de_tema_no_gasta_modelo_principal(turno):
     llm = LLMGuionado("fuera_de_tema")
     eventos, _ = turno(llm, USUARIOS["ceo"], "¿quién ganó el mundial?")
     assert [c["uso"] for c in llm.llamadas] == ["rapido"]
-    assert "Solo puedo ayudarte" in de_tipo(eventos, "fin")[0].respuesta
+    assert "fuera del alcance" in de_tipo(eventos, "fin")[0].respuesta
 
 
 def test_mensaje_vacio_no_llama_a_ningun_modelo(turno):

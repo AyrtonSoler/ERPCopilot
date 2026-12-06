@@ -49,14 +49,30 @@ export function formatoMetrica(
   }
 }
 
-/** Celda de una pantalla del ERP según el tipo de columna. */
-export function formatoCelda(valor: unknown, tipo: string): string {
+/**
+ * Decimales de una columna numérica: 1 si algún valor tiene fracción, 0 si
+ * todos son enteros. Así una columna no mezcla "18" con "17.5".
+ */
+export function decimalesColumna(valores: unknown[]): 0 | 1 {
+  return valores.some((v) => v !== null && v !== "" && !Number.isInteger(Number(v))) ? 1 : 0;
+}
+
+const fijo = [
+  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }),
+  new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+];
+
+/**
+ * Celda de una pantalla del ERP según el tipo de columna. `decimales` fija los
+ * decimales de una columna numérica (ver `decimalesColumna`).
+ */
+export function formatoCelda(valor: unknown, tipo: string, decimales?: 0 | 1): string {
   if (valor === null || valor === undefined || valor === "") return "—";
   switch (tipo) {
     case "moneda":
       return moneda.format(Number(valor));
     case "numero":
-      return numero.format(Number(valor));
+      return decimales === undefined ? numero.format(Number(valor)) : fijo[decimales].format(Number(valor));
     case "booleano":
       return valor ? "Sí" : "No";
     case "fecha":
@@ -84,3 +100,39 @@ export const formatoPorcentaje = (n: number) => porcentaje.format(n);
 
 /** Las columnas numéricas se alinean a la derecha. */
 export const esNumerica = (tipo: string) => tipo === "numero" || tipo === "moneda";
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/**
+ * Periodo del servidor en forma corta para tableros.
+ * "este mes (2026-11-01 a 2026-11-30)" → "nov 2026";
+ * "este trimestre (2026-10-01 a 2026-12-31)" → "oct – dic 2026";
+ * "todo el historial" → "Acumulado". Lo que no reconoce se devuelve igual.
+ */
+export function periodoCorto(periodo: string | null | undefined): string {
+  if (!periodo) return "";
+  if (/historial/i.test(periodo)) return "Acumulado";
+  const m = /(\d{4})-(\d{2})-(\d{2}) a (\d{4})-(\d{2})-(\d{2})/.exec(periodo);
+  if (!m) return periodo;
+  const [a1, m1, d1, a2, m2, d2] = m.slice(1).map(Number);
+  const finDeMes = new Date(a2, m2, 0).getDate();
+  if (d1 === 1 && d2 === finDeMes) {
+    if (a1 === a2 && m1 === m2) return `${MESES[m1 - 1]} ${a1}`;
+    return a1 === a2
+      ? `${MESES[m1 - 1]} – ${MESES[m2 - 1]} ${a2}`
+      : `${MESES[m1 - 1]} ${a1} – ${MESES[m2 - 1]} ${a2}`;
+  }
+  return `${d1} ${MESES[m1 - 1]} – ${d2} ${MESES[m2 - 1]} ${a2}`;
+}
+
+/** "2026-11" → "nov 26" (eje de una serie mensual). */
+export function mesCorto(mes: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(mes);
+  return m ? `${MESES[Number(m[2]) - 1]} ${m[1].slice(2)}` : mes;
+}
+
+/** Iniciales para el avatar: "Ricardo Méndez Ortiz" → "RM". */
+export function iniciales(nombre: string): string {
+  const p = nombre.trim().split(/\s+/);
+  return ((p[0]?.[0] ?? "") + (p[1]?.[0] ?? "")).toUpperCase();
+}

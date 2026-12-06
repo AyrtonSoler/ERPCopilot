@@ -149,7 +149,7 @@ def test_abstencion_marca_cifras_y_lo_dice():
     inf, _ = revisar(texto, [TABLA])
     salida = abstener(texto, inf, [])
     assert MARCA in salida and "56,628.8" in salida and "61,200" in salida.split("_")[-2]
-    assert "No pude confirmar 1 cifra" in salida
+    assert "1 cifra(s) sin confirmar" in salida
 
 
 def test_abstencion_documental_sin_respaldo():
@@ -158,3 +158,12 @@ def test_abstencion_documental_sin_respaldo():
     salida = abstener(texto, inf, ["Política de crédito a clientes (POL-CRED-01)"])
     assert salida.startswith("No encontré respaldo suficiente") and "POL-CRED-01" in salida
     assert "120" not in salida
+
+
+def test_cifras_con_multiplicador_en_documentos_y_pregunta():
+    frag = {"ok": True, "herramienta": "buscar_documentos", "datos": {"fragmentos": [
+        {"documento": "POL-CRED-01", "parrafo": 6, "titulo": "Política de crédito",
+         "texto": "| Más de 1 y hasta 8 millones | Director de Finanzas (CFO) |"}]}}  # fmt: skip
+    respaldo = construir_respaldo([frag], ["¿Quién aprueba un límite de 5 millones?"])
+    for cifra in extraer_cifras("Entre 1 millón y 8 millones; tu límite de 5 millones."):
+        assert respaldo.contiene(cifra), cifra.texto

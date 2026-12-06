@@ -70,6 +70,8 @@ export interface ResultadoPantalla {
   por_pagina: number;
   filtros: Record<string, string>;
   campos_ocultos: string[];
+  /** Etiquetas legibles de las columnas ocultas (mismo orden). */
+  etiquetas_ocultas?: string[];
   alcance_aplicado: string | null;
   datos_sinteticos: boolean;
 }
@@ -83,6 +85,19 @@ export interface Tarjeta {
   anterior: number | null;
   periodo_anterior: string | null;
   alcance_aplicado: string | null;
+  /** Últimos meses, para la minigráfica de la tarjeta. */
+  serie?: (number | null)[];
+}
+
+/** Gráfica del tablero personal, ya ejecutada con los permisos de hoy. */
+export interface WidgetInicio {
+  id: string;
+  titulo: string;
+  visual: string;
+  tabla: EventoTabla | null;
+  opcion: Record<string, unknown> | null;
+  /** Por qué ya no se puede mostrar (p. ej. cambió el rol). */
+  error: string | null;
 }
 
 export interface Inicio {
@@ -90,7 +105,19 @@ export interface Inicio {
   rol: string;
   fecha_corte: string;
   tarjetas: Tarjeta[];
+  tendencia?: Tendencia | null;
+  widgets?: WidgetInicio[];
   datos_sinteticos: boolean;
+}
+
+/** Serie mensual (últimos 12 meses) de la métrica principal del tablero. */
+export interface Tendencia {
+  metrica: string;
+  titulo: string;
+  unidad: string | null;
+  periodo: string;
+  puntos: { mes: string; valor: number | null }[];
+  alcance_aplicado: string | null;
 }
 
 // ---------------------------------------------------------- transacciones
@@ -171,6 +198,16 @@ export interface EventoTabla {
   truncado: boolean;
   sql: string;
   parametros: unknown[];
+  /** Consulta estructurada que produjo la tabla (para fijarla en el inicio). */
+  consulta?: Record<string, unknown> | null;
+}
+
+/** Se agregó o quitó una gráfica del inicio del usuario. */
+export interface EventoTablero {
+  tipo: "tablero";
+  accion: "agregado" | "quitado";
+  id_widget: string;
+  titulo: string;
 }
 
 export interface EventoGrafica {
@@ -184,6 +221,8 @@ export interface EventoEnlace {
   titulo: string;
   pantalla: string;
   filtros: Record<string, string>;
+  /** Filtros en palabras («CEDIS Silao», «Baja cobertura»). */
+  etiquetas?: string[];
   ruta: string;
 }
 
@@ -286,6 +325,7 @@ export type EventoChat =
   | EventoToken
   | EventoHerramienta
   | EventoTabla
+  | EventoTablero
   | EventoGrafica
   | EventoEnlace
   | EventoTransaccion

@@ -37,7 +37,7 @@ describe("TarjetaTransaccion", () => {
     expect(screen.getByText("Pendiente de aprobación")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Aprobar" }));
     expect(fetchFalso.mock.calls[0][0]).toBe("/api/transacciones/tx-1/aprobar");
-    expect(await screen.findByText("Aprobada y ejecutada")).toBeInTheDocument();
+    expect(await screen.findByText("Aprobada")).toBeInTheDocument();
     expect(screen.getByText("Se registró el pago.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Aprobar" })).not.toBeInTheDocument();
   });

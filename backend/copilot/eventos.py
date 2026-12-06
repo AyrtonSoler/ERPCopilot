@@ -75,6 +75,18 @@ class EventoTabla(BaseModel):
     truncado: bool = False
     sql: str = Field(description="Para el botón 'ver consulta'.")
     parametros: list[Any] = Field(default_factory=list)
+    consulta: dict[str, Any] | None = Field(
+        default=None, description="Consulta estructurada, para fijar la tabla en el inicio."
+    )
+
+
+class EventoTablero(BaseModel):
+    """Se agregó o quitó una gráfica del inicio del usuario."""
+
+    tipo: Literal["tablero"] = "tablero"
+    accion: Literal["agregado", "quitado"]
+    id_widget: str
+    titulo: str
 
 
 class EventoGrafica(BaseModel):
@@ -88,6 +100,9 @@ class EventoEnlace(BaseModel):
     titulo: str
     pantalla: str = Field(description="Clave para GET /erp/{pantalla}.")
     filtros: dict[str, str] = Field(default_factory=dict)
+    etiquetas: list[str] = Field(
+        default_factory=list, description="Filtros en palabras («CEDIS Silao», «Baja cobertura»)."
+    )
     ruta: str = Field(
         description="Ruta del front con filtros, p. ej. /ventas/pedidos?cliente=C0001"
     )
@@ -203,6 +218,7 @@ Evento = Annotated[
     | EventoToken
     | EventoHerramienta
     | EventoTabla
+    | EventoTablero
     | EventoGrafica
     | EventoEnlace
     | EventoTransaccion

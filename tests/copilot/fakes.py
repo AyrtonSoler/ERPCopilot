@@ -16,7 +16,8 @@ class LLMGuionado:
 
     - `clasificacion`: lo que responde el supervisor (uso "rapido" con esquema).
     - `guion`: lista de pasos del modelo principal. Cada paso es
-      {"texto": str} o {"herramientas": [(nombre, args), ...]}, o una función
+      {"texto": str} o {"herramientas": [(nombre, args), ...]} (con "texto" opcional, que
+      va antes de la llamada), o una función
       que recibe los mensajes y devuelve uno de esos. La reescritura que pide
       el verificador también consume un paso.
     - `citas_no_respaldadas`: índices que la revisión de citas (esquema
@@ -94,7 +95,11 @@ class LLMGuionado:
                 {"type": "tool_use", "id": f"tu_{len(self.llamadas)}_{i}", "name": n, "input": a}
                 for i, (n, a) in enumerate(paso["herramientas"])
             ]
-            return Respuesta(bloques, bloques, "tool_use", u)
+            # Un paso puede traer texto antes de la llamada ("voy a consultar...").
+            previo = [{"type": "text", "text": paso["texto"]}] if paso.get("texto") else []
+            if previo and al_texto:
+                await al_texto(paso["texto"])
+            return Respuesta(previo + bloques, bloques, "tool_use", u)
         texto = paso.get("texto", "Listo.")
         if al_texto:
             await al_texto(texto)

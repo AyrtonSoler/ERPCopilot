@@ -17,6 +17,7 @@ import type {
   EventoGuardrail,
   EventoRuta,
   EventoTabla,
+  EventoTablero,
   EventoTransaccion,
   EventoVerificacion,
   FragmentoFuente,
@@ -33,7 +34,8 @@ export type Bloque =
   | { tipo: "tabla"; tabla: EventoTabla; grafica: Record<string, unknown> | null }
   | { tipo: "enlace"; enlace: EventoEnlace }
   | { tipo: "transaccion"; transaccion: EventoTransaccion }
-  | { tipo: "aclaracion"; aclaracion: EventoAclaracion };
+  | { tipo: "aclaracion"; aclaracion: EventoAclaracion }
+  | { tipo: "tablero"; tablero: EventoTablero };
 
 export interface Turno {
   id: string;
@@ -93,6 +95,8 @@ export const NOMBRES_HERRAMIENTA: Record<string, string> = {
   crear_pedido: "Preparando pedido",
   registrar_pago: "Preparando pago",
   transferir_inventario: "Preparando transferencia",
+  agregar_al_tablero: "Agregando a tu inicio",
+  quitar_del_tablero: "Quitando de tu inicio",
 };
 
 export function aplicarEvento(t: Turno, e: EventoChat): Turno {
@@ -128,6 +132,8 @@ export function aplicarEvento(t: Turno, e: EventoChat): Turno {
       return { ...t, bloques: [...t.bloques, { tipo: "transaccion", transaccion: e }] };
     case "aclaracion":
       return { ...t, bloques: [...t.bloques, { tipo: "aclaracion", aclaracion: e }] };
+    case "tablero":
+      return { ...t, bloques: [...t.bloques, { tipo: "tablero", tablero: e }] };
     case "fuentes": {
       const fuentes = { ...t.fuentes };
       for (const f of e.fragmentos) fuentes[f.cita] = f;
