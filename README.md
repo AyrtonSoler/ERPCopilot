@@ -28,7 +28,6 @@ El modelo financiero se recalcula con `uv run python docs/evidencia2/caso_negoci
 | [`docs/demo.md`](docs/demo.md) | Guion de la demo y plan B |
 | [`docs/api.md`](docs/api.md) | Contrato de la API (SSE del chat, transacciones, pantallas) |
 | [`eval/README.md`](eval/README.md) | Evaluación y red-teaming: conjuntos, métricas, reporte |
-| [`docs/PLAN.md`](docs/PLAN.md) | Plan de desarrollo por fases |
 
 Estado: Evidencias 1 y 2 completas.
 
@@ -87,7 +86,6 @@ Para detener: `docker compose down`. Para borrar también los datos: `docker com
 
 ```bash
 cp .env.example .env           # ANTHROPIC_API_KEY
-git config core.hooksPath .githooks
 make setup                     # dependencias de Python (uv) y del front (npm)
 make db                        # solo PostgreSQL + pgvector en Docker
 make seed                      # datos sintéticos (semilla 42) + 23 validaciones
@@ -206,8 +204,3 @@ Más detalle por componente:
 | El primer turno tarda más de un minuto | Descarga inicial de modelos (clasificador, Presidio). Para una demo sin descargas: `GUARDRAIL_INYECCION_MODELO=ninguno` y `GUARDRAIL_PII=regex` |
 | Docker se queda sin memoria con Langfuse | Langfuse pide ~2 GB más. Súbele memoria a Docker Desktop o no uses el perfil `observability` |
 | `make ingest` es lento o sin internet | `RAG_EMBEBEDOR=hash make ingest` carga los documentos sin modelos, con menor calidad de búsqueda |
-
-## Hooks de git
-
-`.githooks/commit-msg` rechaza mensajes de commit con atribución a herramientas de IA. Se
-activa una vez por clon con `git config core.hooksPath .githooks`.
