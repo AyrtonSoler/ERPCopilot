@@ -22,6 +22,7 @@ dependencies = [
     "torch>=2.15.0",
     "presidio-analyzer>=2.2.366",
     "es-core-news-md",
+    "langfuse>=3",
 ]
 
 [dependency-groups]

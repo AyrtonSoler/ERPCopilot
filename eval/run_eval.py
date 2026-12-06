@@ -42,7 +42,7 @@ import anyio
 import psycopg
 
 from backend.config import get_settings
-from backend.copilot import prompts
+from backend.copilot import observabilidad, prompts
 from backend.copilot.orquestador import Copiloto
 from backend.copilot.verifier import citas_de
 from backend.db.sesion import conectar_app
@@ -545,7 +545,10 @@ def main(argv: list[str] | None = None) -> None:
         "" if completa else "_parcial"
     )
     inicio = time.perf_counter()
-    resultado = asyncio.run(evaluar(ev, seleccion))
+    try:
+        resultado = asyncio.run(evaluar(ev, seleccion))
+    finally:
+        observabilidad.vaciar()
     meta = {
         "modelo": a.modelo,
         "fecha": date.today().isoformat(),

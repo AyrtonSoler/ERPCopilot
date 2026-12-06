@@ -71,6 +71,20 @@ continuar (se abre una nueva).
 | `error` | `mensaje` | Aviso; el mensaje nunca incluye detalles internos |
 | `fin` | `conversacion_id`, `respuesta`, `pregunta`, `pasos`, `latencia_ms`, `uso{llamadas_llm, tokens_entrada, tokens_salida, tokens_cache_lectura, tokens_cache_escritura, costo_usd, modelos}`, `verificacion`, `guardrails[{etapa, regla, accion, detalle}]`, `datos_sinteticos` | Cierre del turno; costo |
 
+**Límites de consumo (OWASP LLM10).** Antes de abrir el stream, la API revisa dos cuotas
+por usuario y, si alguna se agotó, responde `429` (sin stream) con cabecera `Retry-After`:
+
+```json
+{"detail": {"codigo": "limite_turnos", "mensaje": "Demasiadas preguntas seguidas. Intenta de nuevo en 42 segundos.", "reintentar_en_s": 41.6}}
+```
+
+| `codigo` | Límite | Variable |
+| --- | --- | --- |
+| `limite_turnos` | Turnos por minuto (ventana deslizante) | `CHAT_TURNOS_POR_MINUTO` (12) |
+| `presupuesto_agotado` | USD gastados hoy en el copiloto, según la bitácora | `CHAT_PRESUPUESTO_DIARIO_USD` (5) |
+
+El front muestra `mensaje` tal cual. Un valor de 0 desactiva el límite.
+
 Las citas a documentos aparecen en el texto como `[POL-CRED-01 §3]` (clave del documento
 y número de párrafo). Los fragmentos recuperados llegan antes en un evento `fuentes`
 (`fragmentos[{cita, documento, titulo, seccion, origen, texto, sospechoso}]`): el front

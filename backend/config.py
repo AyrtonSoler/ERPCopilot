@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     app_database_url: str = "postgresql://erp_app:erp_app@localhost:5432/erp"
     seed: int = 42
     # Secreto para firmar el contexto de identidad que el host envía al servidor MCP.
-    jwt_secret: str = "dev-inseguro-cambia-esto-en-produccion-32b"
+    jwt_secret: str = "dev-inseguro-cambia-esto-en-produccion-32b"  # ver SECRETO_DEMO
     # Vigencia del contexto firmado de cada llamada a herramienta (segundos).
     contexto_ttl_s: int = 120
     # Vigencia de la sesión de la app (token que recibe el front al iniciar sesión).
@@ -56,6 +56,41 @@ class Settings(BaseSettings):
     # --- API ---
     # Orígenes permitidos para el front (separados por coma).
     cors_origenes: str = "http://localhost:5173"
+    # Turnos del copiloto por usuario y minuto (0 = sin límite).
+    chat_turnos_por_minuto: int = 12
+    # Gasto máximo en modelos por usuario y día, en USD (0 = sin límite).
+    chat_presupuesto_diario_usd: float = 5.0
+    # desarrollo | produccion. En producción la API no arranca con secretos de demo.
+    entorno: str = "desarrollo"
+
+    # --- Observabilidad (opcional; backend/copilot/observabilidad.py) ---
+    # Sin llaves no se envían trazas; la bitácora de auditoría sigue guardando todo.
+    langfuse_host: str | None = None
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+
+
+SECRETO_DEMO = "dev-inseguro-cambia-esto-en-produccion-32b"
+SECRETOS_DE_EJEMPLO = {SECRETO_DEMO, "cambia-esto-por-un-secreto-de-al-menos-32-bytes"}
+
+
+def problemas_de_seguridad(s: Settings) -> list[str]:
+    """Configuración aceptable para la demo local pero no para un despliegue.
+
+    La API los registra como advertencia en `desarrollo` y se niega a arrancar
+    con `ENTORNO=produccion` (backend/app/main.py).
+    """
+    p = []
+    if s.jwt_secret in SECRETOS_DE_EJEMPLO or len(s.jwt_secret.encode()) < 32:
+        p.append("JWT_SECRET es el de ejemplo o tiene menos de 32 bytes")
+    for nombre, url in (("DATABASE_URL", s.database_url), ("APP_DATABASE_URL", s.app_database_url)):
+        if "erp:erp@" in url or "erp_app:erp_app@" in url:
+            p.append(f"{nombre} usa la contraseña de demo")
+    if "*" in s.cors_origenes:
+        p.append("CORS_ORIGENES permite cualquier origen")
+    if s.chat_turnos_por_minuto <= 0 or s.chat_presupuesto_diario_usd <= 0:
+        p.append("los límites de consumo de /chat están desactivados")
+    return p
 
 
 @lru_cache
