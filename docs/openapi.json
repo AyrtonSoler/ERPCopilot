@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Copiloto ERP TYASA (demo)",
+    "title": "Acerta · ERP TYASA (demo)",
     "description": "Copiloto conversacional sobre un ERP simulado. **Datos sintéticos**: no representan cifras de TYASA.",
     "version": "0.9.0"
   },
@@ -2145,6 +2145,14 @@
             },
             "title": "Filtros",
             "type": "object"
+          },
+          "etiquetas": {
+            "description": "Filtros en palabras («CEDIS Silao», «Baja cobertura»).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Etiquetas",
+            "type": "array"
           },
           "ruta": {
             "description": "Ruta del front con filtros, p. ej. /ventas/pedidos?cliente=C0001",

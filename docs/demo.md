@@ -1,4 +1,4 @@
-# Guion de la demo — Copiloto ERP
+# Guion de la demo — Acerta
 
 Duración: ~8 minutos dentro de la presentación de 10 a 12. Se hace en el front
 (`http://localhost:8080` con Docker, o `:5173` con `make front`), cambiando de usuario

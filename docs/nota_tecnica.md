@@ -1,4 +1,4 @@
-# Nota técnica: despliegue y costos — Copiloto ERP
+# Nota técnica: despliegue y costos — Acerta
 
 > Evidencia 1, TC3094. Los datos del ERP son sintéticos y no representan cifras de TYASA.
 

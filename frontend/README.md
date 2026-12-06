@@ -1,4 +1,4 @@
-# Front del Copiloto ERP
+# Front de Acerta
 
 PWA en React 19 + Vite + TypeScript + Tailwind 4 + ECharts. Consume la API descrita en
 [`docs/api.md`](../docs/api.md). **Los datos que muestra son sintéticos**; la etiqueta
