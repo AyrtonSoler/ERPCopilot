@@ -9,7 +9,7 @@ transaccionales son sintéticos y no representan cifras de TYASA**.
 
 | Evidencia | Documento | Contenido |
 | --- | --- | --- |
-| 1 | [`docs/evidencia1/nota_tecnica.md`](docs/evidencia1/nota_tecnica.md) | Nota técnica de despliegue y costos (1-2 páginas) |
+| 1 | [`docs/evidencia1/nota_tecnica.pdf`](docs/evidencia1/nota_tecnica.pdf) ([Markdown](docs/evidencia1/nota_tecnica.md)) | Nota técnica de despliegue y costos (2 páginas) |
 | 1 | [`docs/evidencia1/evaluacion.md`](docs/evidencia1/evaluacion.md) | Conjunto de prueba, métricas automáticas, evaluación humana e interpretación |
 | 1 | [`eval/reports/`](eval/reports/) y [`eval/human/agregado.md`](eval/human/agregado.md) | Resultados de la corrida final y de la evaluación humana |
 | 1 | [`docs/owasp_mapping.md`](docs/owasp_mapping.md) | Guardrails, reintentos y circuit breaker, justificados por riesgo |
@@ -23,7 +23,7 @@ El modelo financiero se recalcula con `uv run python docs/evidencia2/caso_negoci
 | Documento | Contenido |
 | --- | --- |
 | [`docs/ERPCopilot_DesignDocument.md`](docs/ERPCopilot_DesignDocument.md) | Diseño: alcance, roles, arquitectura, diferenciadores |
-| [`docs/nota_tecnica.md`](docs/nota_tecnica.md) | Nota técnica: arquitectura de referencia, despliegue, costos por token y consulta, escalado y monitoreo |
+| [`docs/nota_tecnica.md`](docs/nota_tecnica.md) | Versión extendida de la nota técnica, con diagrama de arquitectura y detalle de configuración |
 | [`docs/owasp_mapping.md`](docs/owasp_mapping.md) | OWASP Top 10 para LLM → controles; reintentos y circuit breaker |
 | [`docs/demo.md`](docs/demo.md) | Guion de la demo y plan B |
 | [`docs/api.md`](docs/api.md) | Contrato de la API (SSE del chat, transacciones, pantallas) |
