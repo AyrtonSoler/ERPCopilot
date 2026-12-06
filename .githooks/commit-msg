@@ -1,8 +1,0 @@
-#!/bin/sh
-# Rechaza mensajes de commit con atribución a herramientas de IA.
-# Activación (una vez por clon): git config core.hooksPath .githooks
-if grep -qiE 'co-authored-by:.*(claude|anthropic)|generated with .*claude' "$1"; then
-  echo "commit-msg: el mensaje contiene atribución a Claude; quítala antes de hacer commit." >&2
-  exit 1
-fi
-exit 0
