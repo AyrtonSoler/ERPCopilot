@@ -70,8 +70,7 @@ export function Entrada() {
             a tu ERP.
           </h1>
           <p className="mt-5 max-w-md animate-subir text-base text-slate-300 [animation-delay:160ms] sm:text-lg">
-            Ventas, inventario, cobranza y producción en una conversación. Cada cifra sale del ERP y se
-            comprueba antes de mostrarse.
+            Ventas, inventario, cobranza y producción. Pregunta en español y recibe las cifras del ERP.
           </p>
         </div>
         <div className="relative hidden animate-aparecer text-xs text-acero [animation-delay:300ms] lg:block">

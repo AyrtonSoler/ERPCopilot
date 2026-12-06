@@ -28,7 +28,7 @@ import { avisarTablero, ErrorApi, EVENTO_PREGUNTAR } from "../api/cliente";
 import { conversar } from "../api/sse";
 import type { EventoGuardrail, EventoVerificacion } from "../api/tipos";
 import { useSesion } from "../sesion/Sesion";
-import { BOTON, Logo } from "../ui/comunes";
+import { AvatarVera, BOTON } from "../ui/comunes";
 import { NOMBRES_HERRAMIENTA, aplicarEvento, cerrarTurno, enCurso, nuevoTurno } from "./estado";
 import type { Bloque, Turno } from "./estado";
 import { TablaChat } from "./TablaChat";
@@ -107,7 +107,7 @@ function InsigniaVerificacion({ v }: { v: EventoVerificacion }) {
       title={
         v.cifras_sin_respaldo.length
           ? `Sin respaldo: ${v.cifras_sin_respaldo.join(", ")}`
-          : "Cifras y citas comparadas con los datos consultados en este turno."
+          : "Cada cifra coincide con los datos que se consultaron para esta respuesta."
       }
     >
       <Icono className="h-3.5 w-3.5" aria-hidden />
@@ -292,8 +292,8 @@ function VistaTurno({ t, enviar, alNavegar }: { t: Turno; enviar: (t: string) =>
       </p>
       <div className="flex flex-col gap-2.5 animate-aparecer">
         <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-          <Logo className="h-5 w-5" />
-          Acerta
+          <AvatarVera className="h-5 w-5" />
+          Vera
         </p>
         {t.guardrails.map((g, i) => (
           <AvisoGuardrail key={i} g={g} />
@@ -423,10 +423,10 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
     <section className="flex h-full min-h-0 flex-col bg-white" aria-label="Copiloto">
       <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4">
         <h2 className="flex items-center gap-2.5">
-          <Logo className="h-7 w-7" />
+          <AvatarVera className="h-8 w-8" />
           <span className="leading-tight">
-            <span className="block font-display text-base font-semibold tracking-[-0.01em] text-slate-900">Acerta</span>
-            <span className="block text-[11px] font-normal text-slate-500">Copiloto del ERP</span>
+            <span className="block font-display text-base font-semibold tracking-[-0.01em] text-slate-900">Vera</span>
+            <span className="block text-[11px] font-normal text-slate-500">Asistente de Acerta</span>
           </span>
         </h2>
         <div className="flex items-center gap-0.5">
@@ -447,17 +447,14 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
         {turnos.length === 0 ? (
           <div className="escalonado flex flex-col gap-6 pt-6">
             <div>
-              <Logo className="h-11 w-11" />
+              <AvatarVera className="h-11 w-11" />
               <p className="mt-4 font-display text-xl font-semibold tracking-tight text-slate-900">
-                Hola, {usuario?.nombre.split(" ")[0]}. ¿Qué quieres saber?
+                Hola, {usuario?.nombre.split(" ")[0]}. Soy Vera.
               </p>
-              <p className="mt-1 text-sm text-slate-500">
-                Pregunta por ventas, inventario, cobranza o producción. Cada cifra sale del ERP y se revisa
-                antes de mostrarse.
-              </p>
+              <p className="mt-1 text-sm text-slate-500">Pregúntame por ventas, inventario, cobranza o producción.</p>
             </div>
             <div className="flex flex-col gap-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sugerencias</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Para empezar</p>
               <ul className="flex flex-col gap-1.5">
                 {sugerencias.map((s) => (
                   <li key={s}>
@@ -492,8 +489,8 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
             onKeyDown={alTeclear}
             rows={1}
             maxLength={8000}
-            placeholder="Pregúntale a Acerta"
-            aria-label="Mensaje para el copiloto"
+            placeholder="Escríbele a Vera"
+            aria-label="Mensaje para Vera"
             className="max-h-40 min-h-[1.5rem] flex-1 resize-none bg-transparent py-0.5 text-sm text-slate-900 [field-sizing:content] placeholder:text-slate-400 focus:outline-none"
           />
           {ocupado ? (
