@@ -53,7 +53,9 @@ calificaciones de otra persona.
    la rúbrica junto a los botones y descarga `evaluador_<n>.csv` con estas mismas
    columnas. Las calificaciones se guardan en el navegador hasta descargarlas y la
    página no envía nada a ningún servidor.
-3. Con 2 o 3 CSV llenos, `make eval-humana-agregar` escribe `eval/human/agregado.md`.
+3. `make eval-humana-agregar` escribe `eval/human/agregado.md`. Las plantillas sin
+   ninguna calificación se ignoran. Con un solo evaluador se reportan las medias y el
+   criterio de aceptación, pero no el acuerdo, que necesita al menos dos.
    El agregado incluye la media y la desviación por criterio y por conjunto, y el
    acuerdo entre evaluadores (alfa de Krippendorff de intervalo).
 
