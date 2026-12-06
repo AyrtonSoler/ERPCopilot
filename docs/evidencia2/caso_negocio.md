@@ -1,6 +1,6 @@
 ## 1. Resumen ejecutivo
 
-Se recomienda aprobar un piloto del Copiloto ERP en Ventas y Finanzas con despliegue en la nube. En el escenario base, la inversión de 2.93 millones de pesos se recupera en 19 meses y genera un valor presente neto de 2.95 millones de pesos a tres años, con un retorno acumulado de 73 %. El valor no proviene principalmente de las horas que ahorra el personal, sino de la disciplina de crédito y cobranza: el copiloto valida el saldo vencido y el límite de crédito en cada pedido que propone y pone la cartera vencida al alcance de vendedores y directores en una pregunta. Basta con que los días de cartera bajen 0.27 días para que el proyecto no pierda dinero; el escenario base supone medio día.
+Se recomienda aprobar un piloto de Acerta en Ventas y Finanzas con despliegue en la nube. En el escenario base, la inversión de 2.93 millones de pesos se recupera en 19 meses y genera un valor presente neto de 2.95 millones de pesos a tres años, con un retorno acumulado de 73 %. El valor no proviene principalmente de las horas que ahorra el personal, sino de la disciplina de crédito y cobranza: Vera, la asistente de Acerta, valida el saldo vencido y el límite de crédito en cada pedido que propone y pone la cartera vencida al alcance de vendedores y directores en una pregunta. Basta con que los días de cartera bajen 0.27 días para que el proyecto no pierda dinero; el escenario base supone medio día.
 
 El riesgo principal es que ese efecto en la cartera no se materialice. Sin él, el ahorro de tiempo no paga la inversión en tres años (VPN de −3.43 millones de pesos). Por eso el piloto se diseña para medir los días de cartera desde el primer mes y el plan de adopción condiciona la segunda fase a ese indicador.
 
@@ -10,7 +10,7 @@ TYASA (Talleres y Aceros) es una siderúrgica mexicana con complejo de horno de 
 
 En una empresa de este tamaño, la información para decidir está en el ERP, pero llegar a ella exige reportes que prepara otra área, pantallas con muchos filtros o solicitudes a analistas. Un vendedor que quiere saber si un cliente tiene saldo vencido antes de levantar un pedido, o un director que pregunta "¿cómo vamos este mes?", depende de que alguien prepare la cifra. La investigación de McKinsey sobre trabajadores del conocimiento estimó que alrededor del 19 % de la semana laboral (unas 7.5 horas) se dedica a buscar y reunir información que ya existe en la organización.
 
-El Copiloto ERP responde esas preguntas en lenguaje natural, con las cifras del ERP, respetando los permisos de cada rol, y propone transacciones que una persona aprueba. La demostración usa el catálogo real de productos y plantas de TYASA con datos transaccionales sintéticos; las cifras de este documento son supuestos explícitos y no datos de la empresa.
+Acerta es un asistente dentro del ERP; en la interfaz se llama Vera. Responde esas preguntas en lenguaje natural, con las cifras del ERP, respetando los permisos de cada rol, y propone transacciones que una persona aprueba. La demostración usa el catálogo real de productos y plantas de TYASA con datos transaccionales sintéticos; las cifras de este documento son supuestos explícitos y no datos de la empresa.
 
 ## 3. Solución propuesta
 
@@ -76,7 +76,7 @@ La nube es la opción más barata porque, al volumen esperado, el costo de infer
 
 ## 6. Beneficios
 
-Se cuantifican dos beneficios. El primero es la productividad: horas que el personal deja de dedicar a buscar o pedir información, valoradas a su costo cargado y descontadas por adopción y captura. El segundo es el capital de trabajo: el costo financiero que se evita al reducir los días de cartera, porque el copiloto valida el saldo vencido al proponer cada pedido y facilita el seguimiento de cobranza.
+Se cuantifican dos beneficios. El primero es la productividad: horas que el personal deja de dedicar a buscar o pedir información, valoradas a su costo cargado y descontadas por adopción y captura. El segundo es el capital de trabajo: el costo financiero que se evita al reducir los días de cartera, porque Vera valida el saldo vencido al proponer cada pedido y facilita el seguimiento de cobranza.
 
 | Grupo de rol | Usuarios (año 3) | Costo hora (MXN) | Horas ahorradas por semana |
 | --- | ---: | ---: | ---: |
@@ -153,7 +153,7 @@ El diagnóstico usa la escala de cinco niveles de madurez en IA de Gartner (conc
 | Gobernanza | Obligaciones de LFPDPPP ya existentes | 1, conciencia | Sin comité ni políticas de IA |
 | Procesos | Reportes por solicitud a analistas | 2, activo | Dependencia de pocas personas para responder preguntas de negocio |
 
-El nivel global estimado es **2 (activo)**: hay infraestructura y datos, pero la IA generativa no está en operación. El copiloto está diseñado para ese punto de partida, porque trae su propia capa de permisos, evaluación y bitácora en lugar de suponer que ya existen.
+El nivel global estimado es **2 (activo)**: hay infraestructura y datos, pero la IA generativa no está en operación. Acerta está diseñado para ese punto de partida, porque trae su propia capa de permisos, evaluación y bitácora en lugar de suponer que ya existen.
 
 ## 10. Plan de adopción por fases
 
@@ -166,7 +166,7 @@ El plan avanza por paquetes de dominio y cada fase tiene un criterio medible par
 | 2. Expansión (meses 7-12) | Operaciones y Compras, 120 usuarios, transferencias entre CEDIS | Integración con inventario en tiempo real | Exactitud por área ≥ 90 % y diferencia entre áreas ≤ 10 puntos |
 | 3. Escala (años 2-3) | Producción y dirección, 150 usuarios; evaluación del modo híbrido | Datos de producción (MES) en la capa semántica | VPN realizado positivo y evaluación humana ≥ 4 de 5 |
 
-La fase 1 incluye un grupo de comparación: vendedores de un CEDIS con copiloto y de otro sin él durante tres meses, para medir el efecto en días de cartera con evidencia propia y no solo con el supuesto de este documento.
+La fase 1 incluye un grupo de comparación: vendedores de un CEDIS con Acerta y de otro sin él durante tres meses, para medir el efecto en días de cartera con evidencia propia y no solo con el supuesto de este documento.
 
 ## 11. Integración técnico-comercial
 
@@ -183,4 +183,4 @@ La tabla conecta cada capacidad técnica con el valor que produce y con el riesg
 
 ## 12. Conclusión
 
-El Copiloto ERP es una inversión pequeña para una empresa del tamaño de TYASA, con un costo de operación dominado por personas y no por el modelo de lenguaje. Su retorno depende de un efecto medible, la reducción de días de cartera, que el piloto puede confirmar o descartar en seis meses con un costo acotado. Los controles de permisos, verificación y aprobación humana, medidos en la evaluación del sistema, permiten abrirlo a más áreas sin aumentar el riesgo en la misma proporción.
+Acerta es una inversión pequeña para una empresa del tamaño de TYASA, con un costo de operación dominado por personas y no por el modelo de lenguaje. Su retorno depende de un efecto medible, la reducción de días de cartera, que el piloto puede confirmar o descartar en seis meses con un costo acotado. Los controles de permisos, verificación y aprobación humana, medidos en la evaluación del sistema, permiten abrirlo a más áreas sin aumentar el riesgo en la misma proporción.

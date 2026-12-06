@@ -129,7 +129,9 @@ def resolver_comando(usuario, linea: str) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Chat del Copiloto ERP en la terminal.")
+    ap = argparse.ArgumentParser(
+        description="Chat con Vera, la asistente de Acerta, en la terminal."
+    )
     ap.add_argument("--usuario", default="cfo", help="username de demo (p. ej. vendedor)")
     ap.add_argument("-m", "--mensaje", help="una sola pregunta y salir")
     a = ap.parse_args()
@@ -140,7 +142,7 @@ def main() -> None:
         sys.exit(f"No pude cargar al usuario {a.usuario!r}: {e}")
     rol = cargar_politicas().rol(usuario).nombre
     print(
-        f"{GRIS}Copiloto ERP (datos sintéticos) · {usuario.nombre} · {rol}. "
+        f"{GRIS}Acerta · Vera (datos sintéticos) · {usuario.nombre} · {rol}. "
         f"/pendientes, /aprobar <id>, /rechazar <id>. Ctrl-D para salir.{FIN}"
     )
     cp = Copiloto()
