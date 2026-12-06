@@ -349,6 +349,19 @@ CREATE TABLE transacciones_pendientes (
 );
 CREATE INDEX ON transacciones_pendientes (usuario_id, creada_en DESC);
 
+-- Tablero personal: gráficas que cada usuario agrega a su inicio desde el
+-- copiloto. Se guarda la consulta estructurada, no los datos: el inicio la
+-- vuelve a ejecutar con los permisos vigentes (backend/tools/tablero.py).
+CREATE TABLE tablero_personal (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    usuario_id integer NOT NULL REFERENCES usuarios(id),
+    titulo text NOT NULL,
+    consulta jsonb NOT NULL,
+    visual text NOT NULL DEFAULT 'auto',
+    creado_en timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON tablero_personal (usuario_id, creado_en);
+
 -- -----------------------------------------------------------------------------
 -- Vistas de apoyo
 -- -----------------------------------------------------------------------------

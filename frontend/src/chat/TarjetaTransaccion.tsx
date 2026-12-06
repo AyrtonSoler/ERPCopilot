@@ -5,11 +5,12 @@
  * rechazarla aunque aquí se viera ejecutable (409 / 403).
  */
 
+import { CheckCircle2, XCircle } from "lucide-react";
 import { useState } from "react";
 
 import { ErrorApi, api } from "../api/cliente";
 import type { EstatusTransaccion, Transaccion, Validacion } from "../api/tipos";
-import { Aviso } from "../ui/comunes";
+import { Aviso, BOTON, CAMPO, Insignia } from "../ui/comunes";
 import { formatoCelda } from "../ui/formato";
 
 export interface DatosTarjeta {
@@ -31,12 +32,12 @@ const TITULOS: Record<string, string> = {
   transferir_inventario: "Transferir inventario",
 };
 
-const ESTATUS: Record<EstatusTransaccion, { texto: string; clase: string }> = {
-  pendiente: { texto: "Pendiente de aprobación", clase: "bg-sky-100 text-sky-800" },
-  aprobada: { texto: "Aprobada y ejecutada", clase: "bg-emerald-100 text-emerald-800" },
-  rechazada: { texto: "Rechazada", clase: "bg-slate-200 text-slate-700" },
-  expirada: { texto: "Expirada", clase: "bg-amber-100 text-amber-800" },
-  fallida: { texto: "Falló al ejecutar", clase: "bg-red-100 text-red-800" },
+const ESTATUS: Record<EstatusTransaccion, { texto: string; tono: "info" | "exito" | "neutro" | "alerta" | "error" }> = {
+  pendiente: { texto: "Pendiente de aprobación", tono: "info" },
+  aprobada: { texto: "Aprobada", tono: "exito" },
+  rechazada: { texto: "Rechazada", tono: "neutro" },
+  expirada: { texto: "Expirada", tono: "alerta" },
+  fallida: { texto: "No se ejecutó", tono: "error" },
 };
 
 const MONEDA = new Set(["subtotal", "iva", "total", "monto", "saldo_despues", "precio_t", "importe"]);
@@ -50,7 +51,18 @@ function valorDetalle(k: string, v: unknown): string {
   return formatoCelda(v, typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? "fecha" : "texto");
 }
 
-const etiqueta = (k: string) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+/** Etiquetas de los campos del detalle; el resto se arma de la clave ("fecha_entrega" → "Fecha entrega"). */
+const ETIQUETAS: Record<string, string> = {
+  cedis: "CEDIS",
+  cedis_origen: "CEDIS origen",
+  cedis_destino: "CEDIS destino",
+  iva: "IVA",
+  sku: "SKU",
+  rfc: "RFC",
+  precio_t: "Precio/t",
+  fecha_entrega: "Entrega",
+};
+const etiqueta = (k: string) => ETIQUETAS[k] ?? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 function Detalle({ detalle }: { detalle: Record<string, unknown> }) {
   const simples = Object.entries(detalle).filter(([, v]) => !Array.isArray(v));
@@ -60,11 +72,11 @@ function Detalle({ detalle }: { detalle: Record<string, unknown> }) {
   ][];
   return (
     <div className="flex flex-col gap-2">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-sm">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
         {simples.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-slate-500">{etiqueta(k)}</dt>
-            <dd className="text-slate-900 tabular-nums">{valorDetalle(k, v)}</dd>
+          <div key={k} className="min-w-0">
+            <dt className="text-xs text-slate-500">{etiqueta(k)}</dt>
+            <dd className="truncate text-slate-900 tabular-nums">{valorDetalle(k, v)}</dd>
           </div>
         ))}
       </dl>
@@ -73,11 +85,11 @@ function Detalle({ detalle }: { detalle: Record<string, unknown> }) {
         return (
           <div key={k} className="overflow-x-auto">
             <table className="min-w-full text-xs">
-              <caption className="text-left text-slate-500">{etiqueta(k)}</caption>
+              <caption className="pb-1 text-left text-xs text-slate-500">{etiqueta(k)}</caption>
               <thead>
-                <tr className="text-left text-slate-500">
+                <tr className="border-b border-slate-200 text-left text-slate-500">
                   {cols.map((c) => (
-                    <th key={c} className="px-1 font-medium">
+                    <th key={c} className="px-1.5 py-1 font-medium">
                       {etiqueta(c)}
                     </th>
                   ))}
@@ -87,7 +99,7 @@ function Detalle({ detalle }: { detalle: Record<string, unknown> }) {
                 {filas.map((f, i) => (
                   <tr key={i} className="border-t border-slate-100">
                     {cols.map((c) => (
-                      <td key={c} className="px-1 tabular-nums">
+                      <td key={c} className="px-1.5 py-1 tabular-nums">
                         {valorDetalle(c, f[c])}
                       </td>
                     ))}
@@ -146,72 +158,65 @@ export function TarjetaTransaccion({ datos }: { datos: DatosTarjeta }) {
 
   return (
     <article
-      className="flex flex-col gap-3 rounded-lg border border-slate-300 bg-white p-3 shadow-sm"
+      className="tarjeta flex animate-subir flex-col overflow-hidden"
       aria-label={`Transacción: ${datos.resumen}`}
     >
-      <header className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {TITULOS[datos.tipo] ?? datos.tipo}
-          </p>
-          <h3 className="font-medium text-slate-900">{datos.resumen}</h3>
+      <header className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-xs text-slate-500">{TITULOS[datos.tipo] ?? datos.tipo}</p>
+          <h3 className="text-sm font-semibold text-slate-900">{datos.resumen}</h3>
         </div>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ESTATUS[estatus].clase}`}>
-          {ESTATUS[estatus].texto}
-        </span>
+        <Insignia tono={ESTATUS[estatus].tono}>{ESTATUS[estatus].texto}</Insignia>
       </header>
 
-      <Detalle detalle={datos.detalle} />
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <Detalle detalle={datos.detalle} />
 
-      <ul className="flex flex-col gap-0.5 text-xs" aria-label="Validaciones">
-        {datos.validaciones.map((v) => (
-          <li key={v.regla} className={v.ok ? "text-emerald-800" : "text-red-700"}>
-            <span aria-hidden>{v.ok ? "✓" : "✗"}</span> {v.detalle}
-            <span className="sr-only">{v.ok ? " (cumple)" : " (no cumple)"}</span>
-          </li>
-        ))}
-      </ul>
+        <ul className="flex flex-col gap-1 border-t border-slate-100 pt-3 text-xs" aria-label="Validaciones">
+          {datos.validaciones.map((v) => (
+            <li key={v.regla} className="flex items-start gap-1.5 text-slate-700">
+              {v.ok ? (
+                <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden />
+              ) : (
+                <XCircle className="mt-px h-3.5 w-3.5 shrink-0 text-red-600" aria-hidden />
+              )}
+              <span>{v.detalle}</span>
+              <span className="sr-only">{v.ok ? " (cumple)" : " (no cumple)"}</span>
+            </li>
+          ))}
+        </ul>
 
-      {pendiente && !datos.ejecutable && (
-        <Aviso tono="alerta">
-          No se puede aprobar: {fallidas.length} validación{fallidas.length === 1 ? "" : "es"} no
-          se cumple{fallidas.length === 1 ? "" : "n"}. {datos.mensaje}
-        </Aviso>
-      )}
-      {error && <Aviso tono="error">{error}</Aviso>}
-      {mensaje && !error && <Aviso tono={estatus === "aprobada" ? "ok" : "info"}>{mensaje}</Aviso>}
-      {resultado && estatus === "aprobada" && (
-        <p className="text-xs text-slate-600">
-          {Object.entries(resultado)
-            .filter(([k]) => !k.endsWith("_id"))
-            .map(([k, v]) => `${etiqueta(k)}: ${valorDetalle(k, v)}`)
-            .join(" · ")}
-        </p>
-      )}
+        {pendiente && !datos.ejecutable && (
+          <Aviso tono="alerta">
+            No se puede aprobar: {fallidas.length} validación{fallidas.length === 1 ? "" : "es"} no
+            se cumple{fallidas.length === 1 ? "" : "n"}.
+          </Aviso>
+        )}
+        {error && <Aviso tono="error">{error}</Aviso>}
+        {mensaje && !error && <Aviso tono={estatus === "aprobada" ? "ok" : "info"}>{mensaje}</Aviso>}
+        {resultado && estatus === "aprobada" && (
+          <p className="text-xs text-slate-600">
+            {Object.entries(resultado)
+              .filter(([k]) => !k.endsWith("_id"))
+              .map(([k, v]) => `${etiqueta(k)}: ${valorDetalle(k, v)}`)
+              .join(" · ")}
+          </p>
+        )}
+      </div>
 
       {pendiente && datos.ejecutable && !rechazando && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={enviando}
-            onClick={() => resolver("aprobar")}
-            className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
-          >
-            {enviando ? "Ejecutando…" : "Aprobar"}
-          </button>
-          <button
-            type="button"
-            disabled={enviando}
-            onClick={() => setRechazando(true)}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
+        <footer className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2.5">
+          <button type="button" disabled={enviando} onClick={() => setRechazando(true)} className={BOTON.secundario}>
             Rechazar
           </button>
-        </div>
+          <button type="button" disabled={enviando} onClick={() => resolver("aprobar")} className={BOTON.primario}>
+            {enviando ? "Aprobando…" : "Aprobar"}
+          </button>
+        </footer>
       )}
       {pendiente && rechazando && (
         <form
-          className="flex flex-wrap gap-2"
+          className="flex flex-wrap gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2.5"
           onSubmit={(e) => {
             e.preventDefault();
             resolver("rechazar");
@@ -223,17 +228,13 @@ export function TarjetaTransaccion({ datos }: { datos: DatosTarjeta }) {
             placeholder="Motivo (opcional)"
             maxLength={500}
             aria-label="Motivo del rechazo"
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm"
+            className={`${CAMPO} min-w-0 flex-1`}
           />
-          <button
-            type="submit"
-            disabled={enviando}
-            className="rounded-md bg-slate-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-          >
-            Confirmar rechazo
-          </button>
-          <button type="button" onClick={() => setRechazando(false)} className="px-2 text-sm text-slate-600">
+          <button type="button" onClick={() => setRechazando(false)} className={BOTON.fantasma}>
             Cancelar
+          </button>
+          <button type="submit" disabled={enviando} className={BOTON.primario}>
+            Confirmar rechazo
           </button>
         </form>
       )}

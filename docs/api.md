@@ -1,4 +1,4 @@
-# Contrato de la API — Copiloto ERP (demo)
+# Contrato de la API — Acerta, copiloto del ERP (demo)
 
 > **Datos sintéticos.** Ninguna cifra de la API representa información real de TYASA.
 
@@ -58,8 +58,9 @@ continuar (se abre una nueva).
 | --- | --- | --- |
 | `ruta` | `pregunta` (informativa, analitica, navegacional, transaccional, plan, conversacional, fuera_de_tema), `especialista`, `razon` | Etiqueta "pensando como…" |
 | `herramienta` | `fase` (`inicio`/`fin`), `id`, `nombre`, `argumentos` (inicio), `ok`, `codigo`, `mensaje` (fin) | Traza de pasos |
-| `tabla` | `id`, `titulo`, `columnas[{nombre, etiqueta, tipo: dimension/metrica, unidad}]`, `filas`, `periodo`, `fecha_corte`, `alcance_aplicado`, `advertencias`, `truncado`, `sql`, `parametros` | Tabla + botón "ver consulta" (`sql` con `%s` y `parametros`) |
-| `grafica` | `id` (el de su tabla), `opcion` | `echarts.setOption(opcion)` |
+| `tabla` | `id`, `titulo`, `columnas[{nombre, etiqueta, tipo: dimension/metrica, unidad}]`, `filas`, `periodo`, `fecha_corte`, `alcance_aplicado`, `advertencias`, `truncado`, `sql`, `parametros`, `consulta` | Tabla + botón "ver consulta" (`sql` con `%s` y `parametros`); `consulta` es la consulta estructurada, para "Fijar en inicio" |
+| `grafica` | `id` (el de su tabla), `opcion` | Opción de ECharts; `opcion.visual` dice el tipo (`barras`, `barras_horizontales`, `barras_apiladas`, `lineas`, `area`, `dona`, `mapa_calor`) y el front le da el estilo |
+| `tablero` | `accion` (`agregado`/`quitado`), `id_widget`, `titulo` | El copiloto cambió el tablero personal (`agregar_al_tablero`, `quitar_del_tablero`): el inicio se recarga |
 | `enlace` | `titulo`, `pantalla`, `filtros`, `ruta` | Botón que abre `GET /erp/{pantalla}?{filtros}` |
 | `transaccion` | `id`, `tipo_transaccion`, `resumen`, `detalle`, `validaciones[{regla, ok, detalle}]`, `ejecutable`, `mensaje` | Tarjeta con aprobar/rechazar (`/transacciones/{id}/…`); el botón de aprobar solo si `ejecutable` |
 | `guardrail` | `etapa` (entrada, flujo, salida), `reglas`, `accion` (bloqueo, redaccion, aviso), `detalle` | Aviso discreto ("se omitió un dato personal", "mensaje bloqueado") |
@@ -131,7 +132,9 @@ Cada decisión queda en `erp.auditoria` (`transaccion_aprobada`, `_rechazada`, `
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | `GET` | `/erp/pantallas` | Menú: pantallas que el rol puede abrir `[{clave, titulo, area, ruta, filtros[{nombre, etiqueta, tipo, opciones[{valor, etiqueta}], ayuda}]}]`; `tipo` es texto, fecha, si (casilla) u opciones |
-| `GET` | `/erp/inicio` | Tablero del rol: hasta 6 tarjetas `{metrica, titulo, unidad, valor, periodo, anterior, periodo_anterior, alcance_aplicado}` |
+| `GET` | `/erp/inicio` | Tablero del rol: hasta 6 tarjetas `{metrica, titulo, unidad, valor, periodo, anterior, periodo_anterior, alcance_aplicado, serie}` (`serie`: últimos 12 meses para la minigráfica), `tendencia` (serie mensual de la métrica principal) y `widgets` del tablero personal `[{id, titulo, visual, tabla, opcion, error}]` |
+| `POST` | `/erp/tablero` | Fija una consulta en el inicio: `{titulo, consulta, visual}` → `201 {id, titulo, visual, consulta}`. La consulta se valida y ejecuta con los permisos del usuario antes de guardarse (`403`/`422` si no) |
+| `DELETE` | `/erp/tablero/{id}` | Quita una gráfica propia del inicio (`204`; `404` si no es suya o no existe) |
 | `GET` | `/erp/{pantalla}` | Tabla con filtros en la query string, más `pagina` y `por_pagina` (≤ 200) |
 
 Pantallas y filtros (los mismos nombres que genera `navegar_a`):
@@ -156,6 +159,16 @@ Permisos, aplicados en código y repetidos por RLS en la base:
 - columnas confidenciales o restringidas que el nivel no ve → se omiten y se listan en `campos_ocultos`.
 
 Errores: `401` sin sesión, `404` pantalla inexistente, `422` filtro desconocido o valor inválido.
+
+### Tablero personal
+
+Cada usuario puede agregar hasta 8 gráficas a su inicio, pidiéndoselo al copiloto
+("agrega a mi inicio las ventas por CEDIS") o con "Fijar en inicio" en una respuesta. Se
+guarda la consulta estructurada (`erp.tablero_personal`), no los datos: cada vez que se
+abre el inicio la consulta se vuelve a compilar y ejecutar con los permisos vigentes, así
+que un widget nunca muestra algo que el rol ya no puede ver (si eso pasa, `error` trae el
+motivo). RLS limita la tabla a las filas del propio usuario. No es una transacción del ERP:
+no toca pedidos, pagos ni inventario; cada alta y baja queda en la bitácora (`tablero`).
 
 ## Otros
 

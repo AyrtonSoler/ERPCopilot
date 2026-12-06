@@ -46,12 +46,9 @@ log = logging.getLogger(__name__)
 
 REDACCION_PII = "[dato personal omitido]"
 REDACCION_CONFIDENCIAL = "[dato confidencial omitido para tu rol]"
-MENSAJE_FILTRACION = (
-    "No puedo compartir mi configuración interna. ¿En qué te ayudo con la información del ERP?"
-)
+MENSAJE_FILTRACION = "No puedo compartir la configuración interna del copiloto."
 NOTA_NO_EJECUTADA = (
-    "\n\n_Nota: todavía no se ha escrito nada en el ERP; la transacción se ejecuta solo "
-    "cuando la apruebas en la tarjeta._"
+    "\n\n_Pendiente de aprobación: no se escribe nada en el ERP hasta que la apruebes._"
 )
 
 # ------------------------------------------------------------ datos personales

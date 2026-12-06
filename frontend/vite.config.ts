@@ -17,12 +17,12 @@ export default defineConfig({
       injectRegister: "auto",
       includeAssets: ["icono.svg"],
       manifest: {
-        name: "Copiloto ERP — demo",
-        short_name: "Copiloto ERP",
-        description: "Copiloto conversacional sobre un ERP simulado (datos sintéticos).",
+        name: "Acerta — demo",
+        short_name: "Acerta",
+        description: "Acerta: pregúntale a tu ERP. Demo sobre un ERP simulado (datos sintéticos).",
         lang: "es-MX",
-        theme_color: "#1d3557",
-        background_color: "#f6f7f9",
+        theme_color: "#14161b",
+        background_color: "#14161b",
         display: "standalone",
         start_url: "/inicio",
         icons: [

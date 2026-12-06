@@ -196,5 +196,8 @@ def crear_pedido(
         }  # fmt: skip
         return registrar_propuesta(
             ctx, "crear_pedido", payload=payload, detalle=detalle, validaciones=validaciones,
-            resumen=f"Pedido para {nombre}: {len(lineas)} renglón(es), {total:,.2f} MXN con IVA",
+            resumen=(
+                f"Pedido para {nombre}: {len(lineas)} "
+                f"{'renglón' if len(lineas) == 1 else 'renglones'}, {total:,.2f} MXN con IVA"
+            ),
         )  # fmt: skip

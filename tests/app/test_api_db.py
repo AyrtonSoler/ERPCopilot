@@ -105,6 +105,9 @@ def test_pantalla_de_vendedor_aplica_su_alcance(api, conn_admin):
 def test_pantalla_oculta_columnas_sensibles(api):
     r = api.get("/erp/clientes", headers=_login(api, "vendedor")).json()
     assert "limite_credito" in r["campos_ocultos"]
+    # La interfaz recibe la etiqueta legible de la misma columna.
+    i = r["campos_ocultos"].index("limite_credito")
+    assert r["etiquetas_ocultas"][i] == "Límite de crédito"
     assert all("limite_credito" not in f for f in r["filas"])
 
 
@@ -137,6 +140,14 @@ def test_inicio_respeta_permisos(api):
     metricas = {t["metrica"] for t in tarjetas}
     assert "ventas_netas" in metricas and "margen_pct" not in metricas
     assert all(t["alcance_aplicado"] for t in tarjetas if t["metrica"] == "ventas_netas")
+
+
+def test_inicio_tendencia_mensual_con_alcance(api):
+    # La serie del tablero pasa por la capa semántica: para el vendedor, su cartera.
+    t = api.get("/erp/inicio", headers=_login(api, "vendedor")).json()["tendencia"]
+    assert t["metrica"] == "ventas_netas" and t["alcance_aplicado"]
+    meses = [p["mes"] for p in t["puntos"]]
+    assert len(meses) >= 2 and meses == sorted(meses)
 
 
 def test_salud(api):
@@ -182,3 +193,25 @@ def test_chat_respeta_el_presupuesto_diario(api, conn_admin, monkeypatch):
     assert (
         api.post("/chat", json={"mensaje": "hola"}, headers=_login(api, "coo")).status_code == 200
     )
+
+
+def test_fijar_y_quitar_del_inicio(api):
+    h = _login(api, "cfo")
+    consulta = {"metricas": ["toneladas_vendidas"], "dimensiones": ["familia"]}
+    r = api.post("/erp/tablero", headers=h, json={"titulo": "Toneladas por familia",
+                                                  "consulta": consulta})  # fmt: skip
+    assert r.status_code == 201, r.text
+    wid = r.json()["id"]
+    (w,) = [w for w in api.get("/erp/inicio", headers=h).json()["widgets"] if w["id"] == wid]
+    assert w["tabla"]["filas"] and w["opcion"]
+    # Otro usuario no puede quitarla; su dueño sí.
+    assert api.delete(f"/erp/tablero/{wid}", headers=_login(api, "coo")).status_code == 404
+    assert api.delete(f"/erp/tablero/{wid}", headers=h).status_code == 204
+    assert all(w["id"] != wid for w in api.get("/erp/inicio", headers=h).json()["widgets"])
+
+
+def test_fijar_respeta_permisos(api):
+    h = _login(api, "vendedor")
+    consulta = {"metricas": ["margen_pct"], "dimensiones": ["cliente"]}
+    r = api.post("/erp/tablero", headers=h, json={"titulo": "Margen", "consulta": consulta})
+    assert r.status_code in (403, 422)

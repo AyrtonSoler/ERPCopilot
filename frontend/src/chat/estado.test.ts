@@ -132,3 +132,12 @@ describe("cerrarTurno", () => {
     expect(cerrarTurno(t, "otro")).toBe(t);
   });
 });
+
+describe("tablero personal", () => {
+  it("el aviso de gráfica agregada queda como bloque del turno", () => {
+    const t = aplicar([{ tipo: "tablero", accion: "agregado", id_widget: "w1", titulo: "Ventas por CEDIS" }]);
+    expect(t.bloques).toEqual([
+      { tipo: "tablero", tablero: { tipo: "tablero", accion: "agregado", id_widget: "w1", titulo: "Ventas por CEDIS" } },
+    ]);
+  });
+});

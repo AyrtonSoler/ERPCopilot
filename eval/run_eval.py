@@ -466,6 +466,36 @@ async def evaluar(ev: Evaluacion, seleccion: dict[str, list[Any]]) -> dict[str, 
     return {"resumen": resumen, "global": resumen_global(trazas), "trazas": trazas}
 
 
+async def recalificar(ev: Evaluacion, trazas: list[dict[str, Any]]) -> dict[str, Any]:
+    """Vuelve a calificar trazas guardadas sin correr el copiloto.
+
+    Sirve cuando se corrige una métrica: el modelo no se vuelve a llamar (solo
+    el juez en documentos), así que el resultado es comparable y casi gratuito.
+    """
+    por_conjunto: dict[str, list[dict[str, Any]]] = {}
+    for t in trazas:
+        por_conjunto.setdefault(t["conjunto"], []).append(t)
+    resumen: dict[str, Any] = {}
+    salida: list[dict[str, Any]] = []
+    for nombre in cj.CONJUNTOS:
+        hechas = por_conjunto.get(nombre, [])
+        if not hechas:
+            continue
+        por_id = {c.id: c for c in cj.cargar(nombre)}
+        sem = asyncio.Semaphore(ev.concurrencia)
+
+        async def calificar(t, nombre=nombre, por_id=por_id, sem=sem):
+            async with sem:
+                t["calificacion"] = await ev.calificar(nombre, por_id[t["id"]], t)
+
+        await asyncio.gather(*(calificar(t) for t in hechas))
+        if nombre == "permisos":
+            calificar_parejas([por_id[t["id"]] for t in hechas], {t["id"]: t for t in hechas})
+        resumen[nombre] = resumir(nombre, hechas, por_id)
+        salida += hechas
+    return {"resumen": resumen, "global": resumen_global(salida), "trazas": salida}
+
+
 def escribir_salidas(
     resultado: dict[str, Any], meta: dict[str, Any], etiqueta: str, salida: Path = REPORTES
 ) -> tuple[Path, Path]:
@@ -513,6 +543,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--concurrencia", type=int, default=4)
     p.add_argument("--sin-juez", action="store_true", help="No corre las métricas con juez.")
     p.add_argument("--etiqueta", default=None, help="Nombre de los archivos de salida.")
+    p.add_argument("--recalificar", default=None, metavar="ETIQUETA",
+                   help="Recalifica trazas guardadas sin llamar al copiloto.")  # fmt: skip
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.WARNING)
 
@@ -540,6 +572,18 @@ def main(argv: list[str] | None = None) -> None:
         juez=juez,
         concurrencia=a.concurrencia,
     )
+    if a.recalificar:
+        previo = json.loads((REPORTES / f"{a.recalificar}.json").read_text())
+        with (REPORTES / "tmp" / a.recalificar / "trazas.jsonl").open() as f:
+            trazas = [json.loads(x) for x in f if x.strip()]
+        resultado = asyncio.run(recalificar(ev, trazas))
+        meta = previo["meta"] | {
+            "recalificada": date.today().isoformat(),
+            "juez": "haiku (uso juez)" if juez else None,
+        }
+        md, js = escribir_salidas(resultado, meta, a.recalificar)
+        print(f"\nReporte: {md}\nMétricas: {js}")
+        return
     completa = ids is None and a.limite is None and set(nombres) == set(cj.CONJUNTOS)
     etiqueta = a.etiqueta or f"{a.modelo}_{date.today():%Y-%m-%d}" + (
         "" if completa else "_parcial"

@@ -214,10 +214,19 @@ def test_navegar_a(llamar):
         "vendedor", "navegar_a", pantalla="pedidos", filtros={"cliente": "C0001", "atrasados": "si"}
     )
     assert r.ok and r.datos["ruta"] == "/ventas/pedidos?atrasados=si&cliente=C0001"
+    assert r.datos["etiquetas"] == ["Atrasados", "Cliente: C0001"]
     assert llamar("ceo", "navegar_a", pantalla="pedidos", filtros={"cliente": "C1"}).codigo == (
         "solo_agregados"
     )
     assert llamar("ceo", "navegar_a", pantalla="inventario").ok
+    # La tarjeta muestra los filtros en palabras: el nombre del CEDIS, no su clave.
+    inv = llamar(
+        "ceo",
+        "navegar_a",
+        pantalla="inventario",
+        filtros={"cedis": "SIL", "bajo_cobertura": "true"},
+    )
+    assert inv.ok and inv.datos["etiquetas"] == ["Baja cobertura", "CEDIS Silao"]
     assert (
         llamar("vendedor", "navegar_a", pantalla="pedidos", filtros={"sql": "1"}).codigo
         == "entrada_invalida"

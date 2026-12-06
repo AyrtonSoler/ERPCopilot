@@ -256,6 +256,26 @@ AlTexto = Callable[[str], Awaitable[None]]
 # --------------------------------------------------------------------------- #
 
 
+def esquema_estricto(esquema: dict[str, Any]) -> dict[str, Any]:
+    """Copia del esquema JSON con `additionalProperties: false` en cada objeto.
+
+    La salida estructurada de la API lo exige en todos los objetos, incluidos los
+    anidados en `$defs`; los modelos Pydantic sin `extra="forbid"` no lo emiten.
+    """
+
+    def visitar(x: Any) -> Any:
+        if isinstance(x, dict):
+            y = {k: visitar(v) for k, v in x.items()}
+            if y.get("type") == "object" and "additionalProperties" not in y:
+                y["additionalProperties"] = False
+            return y
+        if isinstance(x, list):
+            return [visitar(v) for v in x]
+        return x
+
+    return visitar(esquema)
+
+
 class EnrutadorLLM:
     """Punto único de acceso a modelos para el orquestador."""
 
@@ -323,7 +343,7 @@ class EnrutadorLLM:
             if esfuerzo or d.esfuerzo:
                 oc["effort"] = esfuerzo or d.esfuerzo
             if esquema and d.salida_estructurada:
-                oc["format"] = {"type": "json_schema", "schema": esquema}
+                oc["format"] = {"type": "json_schema", "schema": esquema_estricto(esquema)}
             if oc:
                 p["output_config"] = oc
         if tools:
