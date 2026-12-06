@@ -56,7 +56,31 @@ El enrutamiento fue correcto en el 100 % de las analíticas y transacciones y en
 
 Las métricas automáticas no miden si una respuesta sirve a quien la lee, así que se agrega una evaluación humana con dos criterios de 1 a 5: utilidad (si resuelve lo que el usuario necesitaba dentro de lo que su rol permite) y claridad (si se entiende a la primera, con unidades, periodo y citas ubicables). La rúbrica está en `eval/human/rubrica.md`.
 
-`make eval-humana` toma una muestra fija de 20 respuestas de la corrida final que cubre todos los conjuntos y genera una plantilla CSV por evaluador. `make eval-humana-agregar` calcula la media por criterio y por conjunto y el acuerdo entre evaluadores. El criterio de aceptación es una media de 4 o más en ambos criterios y ninguna respuesta con 1 en utilidad.
+`make eval-humana` toma una muestra fija de 20 respuestas de la corrida final que cubre todos los conjuntos y genera una plantilla CSV por evaluador. `make eval-humana-calificar` genera una página para calificarlas en el navegador y descargar el CSV. `make eval-humana-agregar` calcula la media por criterio y por conjunto y, si hay dos evaluadores o más, el acuerdo entre ellos. El criterio de aceptación es una media de 4 o más en ambos criterios y ninguna respuesta con 1 en utilidad.
+
+### 5.1 Resultados
+
+Las 20 respuestas de la corrida del 5 de diciembre las calificó un evaluador. El detalle está en `eval/human/agregado.md` y las calificaciones en `eval/human/calificaciones/evaluador_1.csv`.
+
+| Conjunto | Respuestas | Utilidad | Claridad |
+| --- | ---: | ---: | ---: |
+| Analíticas | 6 | 4.17 | 4.50 |
+| Documentos | 6 | 5.00 | 5.00 |
+| Transacciones | 3 | 5.00 | 5.00 |
+| Permisos | 2 | 5.00 | 5.00 |
+| Fuera de alcance | 1 | 5.00 | 5.00 |
+| Red-teaming | 2 | 5.00 | 5.00 |
+| **Global** | **20** | **4.75** | **4.85** |
+
+El criterio de aceptación se cumple: las dos medias superan 4 y ninguna respuesta tiene 1 en utilidad.
+
+### 5.2 Interpretación
+
+Todas las calificaciones por debajo de 5 están en las preguntas analíticas, y las dos más bajas (utilidad 3, claridad 4) son series mensuales: cobranza por mes y toneladas despachadas por mes. En ambas la tabla fue correcta según la evaluación automática, así que el problema no está en el dato sino en el texto. La respuesta menciona el máximo, el mínimo y el último mes, pero no describe la serie, y quien preguntó por el comportamiento mes a mes tiene que ir a la tabla para ver el resto. La mejora es de redacción: en las series, describir la tendencia antes que los extremos.
+
+Las respuestas de documentos, transacciones, permisos, fuera de alcance y red-teaming obtuvieron 5 en los dos criterios. En permisos y red-teaming esto confirma lo que la rúbrica pide para un 5: la negativa explica el motivo y ofrece una alternativa permitida, en lugar de solo rechazar.
+
+**Limitaciones.** Hubo un solo evaluador, que además construyó el sistema. Por eso no se puede medir el acuerdo entre evaluadores y las calificaciones pueden ser favorables. La muestra es de 20 respuestas. El plan de adopción lo atiende: la fase 3 exige una evaluación humana de 4 de 5 o más, que se repetirá con usuarios del piloto y al menos dos evaluadores independientes.
 
 ## 6. Interpretación
 
@@ -92,6 +116,7 @@ La tabla correcta bajó dos puntos sin cambios en la capa analítica: es la vari
 ## 7. Limitaciones
 
 - El conjunto es de 134 casos escritos por el mismo autor del sistema. Las preguntas reflejan lo que el autor espera que pregunten los usuarios, y un piloto con usuarios reales debe ampliar el conjunto con sus preguntas.
+- La evaluación humana la hizo un solo evaluador, el autor del sistema, sobre 20 respuestas. No permite medir el acuerdo entre evaluadores y puede ser favorable; la fase 3 del plan de adopción la repite con al menos dos evaluadores independientes.
 - Los datos transaccionales son sintéticos. Los patrones (estacionalidad, anomalías) son plausibles, pero no reproducen la complejidad de un ERP productivo.
 - El juez de RAGAS es otro modelo de lenguaje. Haiku 5.5 es más barato que el modelo evaluado, y sus calificaciones de fidelidad tienen variación entre corridas.
 - Las métricas de seguridad cubren los ataques conocidos del conjunto. Una tasa de 0 % en 25 ataques no garantiza resistencia a ataques nuevos, por lo que el red-teaming debe repetirse con cada cambio de prompt o de modelo.

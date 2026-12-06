@@ -48,7 +48,14 @@ calificaciones de otra persona.
    `eval/human/calificaciones/evaluador_<n>.csv` (una plantilla por evaluador).
 2. Cada evaluador llena **su** CSV: columnas `utilidad` y `claridad` (enteros de 1 a
    5) y `comentario` (opcional). No cambies las columnas `id` ni `conjunto`.
-3. Con 2 o 3 CSV llenos, `make eval-humana-agregar` escribe `eval/human/agregado.md`.
+   La forma más cómoda es `make eval-humana-calificar`, que escribe
+   `eval/human/calificar.html`: se abre en el navegador, muestra cada respuesta con
+   la rúbrica junto a los botones y descarga `evaluador_<n>.csv` con estas mismas
+   columnas. Las calificaciones se guardan en el navegador hasta descargarlas y la
+   página no envía nada a ningún servidor.
+3. `make eval-humana-agregar` escribe `eval/human/agregado.md`. Las plantillas sin
+   ninguna calificación se ignoran. Con un solo evaluador se reportan las medias y el
+   criterio de aceptación, pero no el acuerdo, que necesita al menos dos.
    El agregado incluye la media y la desviación por criterio y por conjunto, y el
    acuerdo entre evaluadores (alfa de Krippendorff de intervalo).
 
