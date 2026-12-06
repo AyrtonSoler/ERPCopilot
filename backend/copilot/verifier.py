@@ -440,13 +440,13 @@ def abstener(respuesta: str, inf: Informe, titulos_consultados: list[str]) -> st
     avisos = []
     if inf.cifras_sin_respaldo:
         avisos.append(
-            f"No pude confirmar {len(inf.cifras_sin_respaldo)} cifra(s) con los datos de este "
-            f"turno ({', '.join(c.texto for c in inf.cifras_sin_respaldo)}); las marqué como "
-            "no confirmadas en lugar de darlas por buenas."
+            f"{len(inf.cifras_sin_respaldo)} cifra(s) sin confirmar con los datos consultados "
+            f"({', '.join(c.texto for c in inf.cifras_sin_respaldo)}); se marcaron como no "
+            "confirmadas."
         )
     if quitar or inf.citas_invalidas:
         avisos.append(
-            "Omití lo que no pude respaldar con los documentos que consulté"
+            "Se omitió lo que no tiene respaldo en los documentos consultados"
             + (f" ({'; '.join(titulos_consultados)})" if titulos_consultados else "")
             + "."
         )

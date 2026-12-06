@@ -113,7 +113,7 @@ def test_cifra_inventada_dos_veces_se_abstiene(turno, conn_admin):
     v = de_tipo(eventos, "verificacion")[0]
     assert v.estado == "abstencion" and v.cifras_sin_respaldo == ["888,888"]
     fin = de_tipo(eventos, "fin")[0]
-    assert "[cifra no confirmada]" in fin.respuesta and "No pude confirmar 1 cifra" in fin.respuesta
+    assert "[cifra no confirmada]" in fin.respuesta and "1 cifra(s) sin confirmar" in fin.respuesta
     assert "888,888 t." not in fin.respuesta.split("_")[0]
     # La tabla real se mostró igual: viene del ERP, no del modelo.
     assert de_tipo(eventos, "tabla")

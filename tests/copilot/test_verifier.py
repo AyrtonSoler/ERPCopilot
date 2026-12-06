@@ -149,7 +149,7 @@ def test_abstencion_marca_cifras_y_lo_dice():
     inf, _ = revisar(texto, [TABLA])
     salida = abstener(texto, inf, [])
     assert MARCA in salida and "56,628.8" in salida and "61,200" in salida.split("_")[-2]
-    assert "No pude confirmar 1 cifra" in salida
+    assert "1 cifra(s) sin confirmar" in salida
 
 
 def test_abstencion_documental_sin_respaldo():

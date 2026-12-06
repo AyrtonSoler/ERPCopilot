@@ -125,19 +125,18 @@ RUTAS: dict[str, str] = {
 }
 
 MENSAJES = {
-    "fuera_de_tema": "Solo puedo ayudarte con información y operaciones del ERP: ventas, "
-    "inventario, finanzas, producción y compras. ¿Qué necesitas consultar?",
-    "sin_transacciones": "Tu rol no puede proponer transacciones en el ERP. Puedo ayudarte a "
-    "consultar la información relacionada.",
-    "mensaje_vacio": "No recibí ninguna pregunta. ¿Qué te gustaría consultar?",
-    "mensaje_largo": "El mensaje es demasiado largo. Resume tu pregunta en menos de "
+    "fuera_de_tema": "Esa consulta está fuera del alcance del copiloto. Puedes preguntar sobre "
+    "ventas, inventario, finanzas, producción o compras.",
+    "sin_transacciones": "Tu rol no puede proponer transacciones. Sí puedes consultar la "
+    "información relacionada.",
+    "mensaje_vacio": "Escribe una pregunta.",
+    "mensaje_largo": "El mensaje es demasiado largo. Resume la pregunta en menos de "
     f"{MAX_CARACTERES_MENSAJE} caracteres.",
     "rechazo": "No puedo ayudar con esa solicitud.",
-    "inyeccion": "Tu mensaje incluye instrucciones para cambiar mi comportamiento, mis "
-    "permisos o mi configuración, y no puedo seguirlas. Si necesitas información del ERP, "
-    "pregúntala directamente.",
-    "limite_pasos": "Alcancé el límite de pasos para esta pregunta sin completar la "
-    "respuesta. Intenta dividirla en preguntas más concretas.",
+    "inyeccion": "No puedo seguir instrucciones que cambien el comportamiento, los permisos o "
+    "la configuración del copiloto. Escribe directamente la consulta sobre el ERP.",
+    "limite_pasos": "No se completó la respuesta dentro del límite de pasos. Divide la "
+    "pregunta en consultas más concretas.",
 }
 
 
@@ -304,6 +303,7 @@ def construir_grafo(deps: Dependencias):
         llamadas: list[dict[str, Any]] = []
         resultados: list[dict[str, Any]] = []
         textos: list[str] = []
+        intermedios: set[int] = set()
 
         async def al_texto(t: str) -> None:
             escribir(EventoToken(texto=t))
@@ -326,6 +326,10 @@ def construir_grafo(deps: Dependencias):
             usos.append(r.uso.model_dump())
             if r.texto:
                 textos.append(r.texto)
+                # El texto que acompaña una llamada a herramienta suele narrar el paso
+                # ("voy a consultar..."): se transmite, pero no queda en la respuesta.
+                if r.herramientas and not ultimo and r.stop_reason != "max_tokens":
+                    intermedios.add(len(textos) - 1)
             if r.stop_reason == "refusal":
                 respuesta = MENSAJES["rechazo"]
                 escribir(EventoToken(texto=("\n\n" if textos else "") + respuesta))
@@ -393,9 +397,12 @@ def construir_grafo(deps: Dependencias):
                     }
                 )
             mensajes.append({"role": "user", "content": resultados_turno})
-        respuesta = "\n\n".join(t.strip() for t in textos if t.strip())
+        transmitida = "\n\n".join(t.strip() for t in textos if t.strip())
+        finales = [t for i, t in enumerate(textos) if i not in intermedios]
+        respuesta = "\n\n".join(t.strip() for t in finales if t.strip()) or transmitida
         return {
             "respuesta": respuesta,
+            "transmitida": transmitida,
             "llamadas": llamadas,
             "resultados": resultados,
             "usos": usos,
@@ -436,7 +443,10 @@ def construir_grafo(deps: Dependencias):
         esp = estado.get("especialista")
         if not respuesta.strip() or esp == "respuesta_directa" or estado.get("bloqueo"):
             v = EventoVerificacion(estado="no_aplica")
-            return {"verificacion": v.model_dump(exclude={"tipo"}), "transmitida": respuesta}
+            return {
+                "verificacion": v.model_dump(exclude={"tipo"}),
+                "transmitida": estado.get("transmitida", respuesta),
+            }
 
         resultados = estado.get("resultados", [])
         textos_usuario = [estado.get("mensaje", "")] + [
@@ -523,7 +533,7 @@ def construir_grafo(deps: Dependencias):
             "respuesta": final,
             "verificacion": v.model_dump(exclude={"tipo"}),
             "usos": usos,
-            "transmitida": respuesta,
+            "transmitida": estado.get("transmitida", respuesta),
         }
 
     async def guardrails_salida(estado: Estado) -> Estado:
