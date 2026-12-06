@@ -5,8 +5,10 @@
 
 Por criterio (utilidad, claridad) reporta media y desviación, global y por
 conjunto, y el acuerdo entre evaluadores con el alfa de Krippendorff de
-intervalo. Ignora las filas sin calificar; valida que cada calificación sea un
-entero de 1 a 5.
+intervalo. Ignora las filas sin calificar y las plantillas sin ninguna
+calificación; valida que cada calificación sea un entero de 1 a 5. Con un solo
+evaluador reporta medias y criterio de aceptación, pero no el acuerdo, que
+necesita al menos dos.
 """
 
 from __future__ import annotations
@@ -26,7 +28,10 @@ def leer(carpeta: Path) -> dict[str, list[dict[str, str]]]:
     salida = {}
     for p in sorted(carpeta.glob("*.csv")):
         with p.open(newline="") as f:
-            salida[p.stem] = list(csv.DictReader(f))
+            filas = list(csv.DictReader(f))
+        # una plantilla que nadie llenó no es un evaluador
+        if any((f.get(c) or "").strip() for f in filas for c in CRITERIOS):
+            salida[p.stem] = filas
     return salida
 
 
@@ -53,6 +58,14 @@ def agregar(evaluadores: dict[str, list[dict[str, str]]]) -> dict:
             ]
         notas[criterio] = por_eval
     r: dict = {"evaluadores": list(evaluadores), "unidades": len(ids), "criterios": {}}
+    utilidad_1 = [
+        i for k, i in enumerate(ids) for v in notas["utilidad"].values() if v[k] == 1
+    ]  # fmt: skip
+    r["utilidad_1"] = sorted(set(utilidad_1))
+    r["bajas"] = sorted(
+        {(i, conjunto[i]) for k, i in enumerate(ids) for c in CRITERIOS
+         for v in notas[c].values() if v[k] is not None and v[k] <= 3}
+    )  # fmt: skip
     for criterio, por_eval in notas.items():
         todas = [x for v in por_eval.values() for x in v]
         por_conjunto = {}
@@ -63,7 +76,7 @@ def agregar(evaluadores: dict[str, list[dict[str, str]]]) -> dict:
             "media": media(todas),
             "desviacion": desviacion(todas),
             "calificaciones": sum(x is not None for x in todas),
-            "alfa": alfa_krippendorff(list(por_eval.values())),
+            "alfa": alfa_krippendorff(list(por_eval.values())) if len(por_eval) > 1 else None,
             "por_conjunto": por_conjunto,
         }
     return r
@@ -77,7 +90,9 @@ def markdown(r: dict) -> str:
     lineas = [
         "# Evaluación humana — agregado",
         "",
-        f"> Datos sintéticos. {len(r['evaluadores'])} evaluadores, {r['unidades']} respuestas. "
+        f"> Datos sintéticos. {len(r['evaluadores'])} "
+        f"{'evaluador' if len(r['evaluadores']) == 1 else 'evaluadores'}, "
+        f"{r['unidades']} respuestas. "
         "Rúbrica: `eval/human/rubrica.md`.",
         "",
         "| Criterio | Media (1-5) | Desv. | Calificaciones | Alfa de Krippendorff |",
@@ -88,6 +103,20 @@ def markdown(r: dict) -> str:
             f"| {c} | {_f(v['media'])} | {_f(v['desviacion'])} | {v['calificaciones']} | "
             f"{_f(v['alfa'])} |"
         )
+    if len(r["evaluadores"]) < 2:
+        lineas += ["", "Un solo evaluador: el acuerdo entre evaluadores no se puede calcular."]
+    medias = [v["media"] for v in r["criterios"].values()]
+    cumple = all(m is not None and m >= 4 for m in medias) and not r["utilidad_1"]
+    lineas += [
+        "",
+        "**Criterio de aceptación** (media de 4 o más en ambos criterios y ninguna respuesta "
+        f"con 1 en utilidad): {'se cumple' if cumple else 'no se cumple'}."
+        + (
+            f" Respuestas con 1 en utilidad: {', '.join(r['utilidad_1'])}."
+            if r["utilidad_1"]
+            else ""
+        ),
+    ]
     lineas += ["", "## Por conjunto", "", "| Conjunto | " + " | ".join(CRITERIOS) + " |",
                "|---|" + "---:|" * len(CRITERIOS)]  # fmt: skip
     conjuntos = r["criterios"][CRITERIOS[0]]["por_conjunto"]
@@ -98,14 +127,10 @@ def markdown(r: dict) -> str:
             for k in CRITERIOS
         ]
         lineas.append(f"| {c} | " + " | ".join(celdas) + " |")
-    lineas += [
-        "",
-        "## Interpretación",
-        "",
-        "> Completar después de leer los comentarios: qué tipo de respuesta calificaron peor "
-        "y por qué; si el alfa es menor a 0.67, qué casos generaron desacuerdo.",
-        "",
-    ]
+    if r["bajas"]:
+        lineas += ["", "## Respuestas con 3 o menos", ""]
+        lineas += [f"- `{i}` ({c})" for i, c in r["bajas"]]
+    lineas += ["", "La interpretación está en `docs/evidencia1/evaluacion.md`, sección 5.", ""]
     return "\n".join(lineas)
 
 
@@ -114,8 +139,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--carpeta", type=Path, default=HUMANO / "calificaciones")
     a = p.parse_args(argv)
     evaluadores = leer(a.carpeta)
-    if len(evaluadores) < 2:
-        p.error(f"se necesitan al menos 2 CSV en {a.carpeta}")
+    if not evaluadores:
+        p.error(f"no hay calificaciones en {a.carpeta}")
     salida = HUMANO / "agregado.md"
     salida.write_text(markdown(agregar(evaluadores)))
     print(salida)
