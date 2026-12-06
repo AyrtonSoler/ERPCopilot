@@ -112,7 +112,7 @@ export const BOTON = {
 export const CAMPO =
   "w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-marca-600 focus:outline-none focus:ring-2 focus:ring-marca-600/20";
 
-/** Marca obligatoria: los datos del ERP son sintéticos (regla 9 de CLAUDE.md). */
+/** Marca obligatoria: los datos del ERP son sintéticos. */
 export function DatosSinteticos() {
   return (
     <span
