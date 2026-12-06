@@ -324,6 +324,9 @@ CREATE TABLE auditoria (
     justificacion text,
     detalle jsonb
 );
+-- Presupuesto diario por usuario y reporte de operación (backend/app/limites.py).
+CREATE INDEX auditoria_usuario_ts ON auditoria (usuario_id, ts);
+
 
 -- Ciclo de vida: pendiente → aprobada (se ejecutó) | rechazada | expirada |
 -- fallida (al aprobar, la revalidación no pasó). Solo quien la propuso la

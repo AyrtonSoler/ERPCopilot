@@ -28,7 +28,7 @@ import psycopg
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
-from backend.copilot import audit, prompts
+from backend.copilot import audit, observabilidad, prompts
 from backend.copilot.eventos import EventoError, EventoFin, UsoTurno
 from backend.copilot.graph import Dependencias, construir_grafo
 from backend.copilot.guardrails.entrada import obtener_detector
@@ -239,6 +239,10 @@ class Copiloto:
         await anyio.to_thread.run_sync(
             self._auditar, usuario, mensaje, conv.id, final, uso, latencia, decision, error
         )
+        await anyio.to_thread.run_sync(
+            observabilidad.exportar_turno,
+            usuario, mensaje, conv.id, final, respuesta, latencia, decision, error,
+        )  # fmt: skip
         yield EventoFin(
             conversacion_id=conv.id,
             respuesta=respuesta,

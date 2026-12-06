@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 
+import anyio
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend.app.auth import UsuarioActual
+from backend.app.limites import revisar_limites
+from backend.config import get_settings
 
 router = APIRouter(tags=["chat"])
 
@@ -33,7 +36,11 @@ def formato_sse(evento) -> str:
         200: {
             "content": {"text/event-stream": {}},
             "description": "Eventos del turno (ver backend/copilot/eventos.py).",
-        }
+        },
+        429: {
+            "description": "Límite de turnos por minuto o presupuesto diario agotado "
+            "(`codigo`: limite_turnos | presupuesto_agotado; cabecera Retry-After)."
+        },
     },
 )
 async def chat(datos: SolicitudChat, usuario: UsuarioActual, request: Request):
@@ -41,6 +48,14 @@ async def chat(datos: SolicitudChat, usuario: UsuarioActual, request: Request):
     `tabla`, `grafica`, `enlace`, `transaccion`, `aclaracion`, `token`, `error`
     y, al final, `fin` con uso de tokens, costo y verificación."""
     copiloto = request.app.state.copiloto
+    # Antes de abrir el stream, para poder responder 429 con un estado HTTP real.
+    await anyio.to_thread.run_sync(
+        revisar_limites,
+        request.app.state.limitador,
+        get_settings().chat_presupuesto_diario_usd,
+        usuario,
+        request.app.state.conectar,
+    )
 
     async def eventos() -> AsyncIterator[str]:
         async for ev in copiloto.turno(usuario, datos.mensaje, datos.conversacion_id):
