@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { avisarTablero, ErrorApi, EVENTO_PREGUNTAR } from "../api/cliente";
 import { conversar } from "../api/sse";
@@ -157,7 +157,7 @@ function VistaBloque({ b, enviar, alNavegar }: { b: Bloque; enviar: (t: string) 
               <span className="block font-medium text-slate-900">{b.enlace.titulo}</span>
               {Object.keys(b.enlace.filtros).length > 0 && (
                 <span className="block truncate text-xs text-slate-500">
-                  {Object.values(b.enlace.filtros).join(" · ")}
+                  {(b.enlace.etiquetas?.length ? b.enlace.etiquetas : Object.values(b.enlace.filtros)).join(" · ")}
                 </span>
               )}
             </span>
@@ -335,6 +335,7 @@ function VistaTurno({ t, enviar, alNavegar }: { t: Turno; enviar: (t: string) =>
 
 export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNavegar?: () => void }) {
   const { usuario } = useSesion();
+  const navegar = useNavigate();
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [conversacionId, setConversacionId] = useState<string | null>(null);
   const [entrada, setEntrada] = useState("");
@@ -376,6 +377,9 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
           if (e.tipo === "fin") setConversacionId(e.conversacion_id);
           // El inicio se recarga solo cuando el copiloto cambia el tablero.
           if (e.tipo === "tablero") avisarTablero();
+          // «Abre el inventario de Silao…»: la pantalla se abre sola junto al chat.
+          // La ruta la arma el servidor con una pantalla y filtros validados.
+          if (e.tipo === "enlace") navegar(e.ruta);
         },
         control.signal,
       );

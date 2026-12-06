@@ -100,6 +100,9 @@ class EventoEnlace(BaseModel):
     titulo: str
     pantalla: str = Field(description="Clave para GET /erp/{pantalla}.")
     filtros: dict[str, str] = Field(default_factory=dict)
+    etiquetas: list[str] = Field(
+        default_factory=list, description="Filtros en palabras («CEDIS Silao», «Baja cobertura»)."
+    )
     ruta: str = Field(
         description="Ruta del front con filtros, p. ej. /ventas/pedidos?cliente=C0001"
     )

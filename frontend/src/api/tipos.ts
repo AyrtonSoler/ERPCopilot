@@ -221,6 +221,8 @@ export interface EventoEnlace {
   titulo: string;
   pantalla: string;
   filtros: Record<string, string>;
+  /** Filtros en palabras («CEDIS Silao», «Baja cobertura»). */
+  etiquetas?: string[];
   ruta: string;
 }
 

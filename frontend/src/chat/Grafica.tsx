@@ -40,7 +40,8 @@ echarts.use([
 ]);
 
 const compacto = new Intl.NumberFormat("es-MX", { notation: "compact", maximumFractionDigits: 1 });
-const pct = new Intl.NumberFormat("es-MX", { style: "percent", maximumFractionDigits: 0 });
+// Un decimal: con el eje ajustado a los datos (`scale`) los ticks pueden estar a 0.1 % de distancia.
+const pct = new Intl.NumberFormat("es-MX", { style: "percent", maximumFractionDigits: 1 });
 
 /** Nombre visible de la unidad de un eje (el servidor manda la clave interna). */
 const UNIDADES: Record<string, string> = {

@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 
 from pydantic import BaseModel, Field
 
+from backend.db.sesion import transaccion_usuario
 from backend.policy.access import CodigoRechazo, PermisoDenegado
 from backend.semantic.descubrimiento import CatalogoVisible, catalogo_para
 from backend.semantic.executor import ejecutar_consulta
@@ -91,11 +92,59 @@ PANTALLAS: dict[str, tuple[str | None, str, str, set[str], set[str]]] = {
 }
 
 
+# Nombre visible de cada filtro en la tarjeta del enlace.
+NOMBRES_FILTRO = {
+    "cliente": "Cliente",
+    "estatus": "Estatus",
+    "atrasados": "Atrasados",
+    "cedis": "CEDIS",
+    "producto": "Producto",
+    "desde": "Desde",
+    "hasta": "Hasta",
+    "folio": "Folio",
+    "tipo": "Tipo",
+    "linea": "Línea",
+    "bajo_cobertura": "Baja cobertura",
+    "vencidas": "Vencidas",
+    "antiguedad": "Antigüedad",
+    "planta": "Planta",
+    "linea_produccion": "Línea de producción",
+    "proveedor": "Proveedor",
+    "categoria": "Categoría",
+}
+# Filtros cuyo valor es la clave de un catálogo con nombre legible.
+CATALOGOS = {"cedis": "erp.cedis", "planta": "erp.plantas"}
+
+
 class Navegacion(BaseModel):
     pantalla: str
     titulo: str
     ruta: str = Field(description="Enlace profundo a la pantalla ya filtrada.")
     filtros: dict[str, str]
+    etiquetas: list[str] = Field(
+        default_factory=list, description="Filtros en palabras, para la tarjeta del enlace."
+    )
+
+
+def _etiquetas(ctx: Contexto, filtros: dict[str, str]) -> list[str]:
+    """Describe los filtros como los leería el usuario: «CEDIS Silao», «Baja cobertura»."""
+    salida = []
+    for clave, valor in sorted(filtros.items()):
+        nombre = NOMBRES_FILTRO.get(clave, clave)
+        if valor.strip().lower() in {"true", "si", "sí", "1"}:
+            salida.append(nombre)
+        elif valor.strip().lower() in {"false", "no", "0"}:
+            salida.append(f"{nombre}: no")
+        elif clave in CATALOGOS:
+            # Catálogos de CEDIS y plantas: no son datos sensibles.
+            with transaccion_usuario(ctx.conn, ctx.usuario):
+                fila = ctx.conn.execute(
+                    f"SELECT nombre FROM {CATALOGOS[clave]} WHERE clave = %s", (valor,)
+                ).fetchone()
+            salida.append(fila[0] if fila else f"{nombre} {valor}")
+        else:
+            salida.append(f"{nombre}: {valor}")
+    return salida
 
 
 @herramienta("navegar_a", area=None, tipo=TipoHerramienta.NAVEGACION)
@@ -122,4 +171,10 @@ def navegar_a(
                 f"navegar_a pantalla={pantalla}",
             )
     destino = ruta + ("?" + urlencode(sorted(filtros.items())) if filtros else "")
-    return Navegacion(pantalla=pantalla, titulo=titulo, ruta=destino, filtros=filtros)
+    return Navegacion(
+        pantalla=pantalla,
+        titulo=titulo,
+        ruta=destino,
+        filtros=filtros,
+        etiquetas=_etiquetas(ctx, filtros),
+    )
