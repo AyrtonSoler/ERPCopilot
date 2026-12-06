@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluación humana · Acerta</title>
+<style>
+  :root { --tinta:#16181d; --gris:#5b6270; --linea:#e3e5ea; --fondo:#f6f7f9; --marca:#d9550f; --marca-claro:#fdeee5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--tinta); background:var(--fondo); }
+  header { position:sticky; top:0; z-index:2; background:#fff; border-bottom:1px solid var(--linea); }
+  .barra { max-width:880px; margin:0 auto; padding:14px 20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .barra h1 { font-size:17px; margin:0; flex:1; }
+  .barra select, .barra button { font:inherit; padding:7px 12px; border:1px solid var(--linea); border-radius:8px; background:#fff; }
+  .barra button.principal { background:var(--tinta); color:#fff; border-color:var(--tinta); cursor:pointer; }
+  .barra button.principal:disabled { opacity:.35; cursor:default; }
+  .avance { height:4px; background:var(--linea); }
+  .avance div { height:100%; background:var(--marca); width:0; transition:width .2s; }
+  main { max-width:880px; margin:0 auto; padding:24px 20px 80px; }
+  .aviso { background:#fff; border:1px solid var(--linea); border-radius:12px; padding:18px 20px; margin-bottom:24px; color:var(--gris); }
+  .aviso b { color:var(--tinta); }
+  .caso { background:#fff; border:1px solid var(--linea); border-radius:12px; padding:22px 24px; margin-bottom:20px; }
+  .caso.hecho { border-color:#b9dcc6; }
+  .meta { font-size:13px; color:var(--gris); display:flex; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .meta span { background:var(--fondo); border-radius:6px; padding:2px 8px; }
+  .pregunta { font-weight:600; font-size:18px; margin:4px 0 12px; }
+  .respuesta { background:var(--fondo); border-radius:10px; padding:14px 16px; white-space:pre-wrap; }
+  .criterio { margin-top:18px; }
+  .criterio h3 { font-size:15px; margin:0 0 8px; }
+  .criterio h3 small { font-weight:400; color:var(--gris); }
+  .notas { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; }
+  .notas label { border:1px solid var(--linea); border-radius:8px; padding:8px 10px; cursor:pointer; font-size:13px; color:var(--gris); }
+  .notas label b { display:block; font-size:18px; color:var(--tinta); }
+  .notas input { position:absolute; opacity:0; }
+  .notas input:checked + label { border-color:var(--marca); background:var(--marca-claro); color:var(--tinta); }
+  .notas input:focus-visible + label { outline:2px solid var(--marca); }
+  textarea { width:100%; margin-top:14px; font:inherit; font-size:14px; padding:10px; border:1px solid var(--linea); border-radius:8px; min-height:44px; }
+  @media (max-width:640px) { .notas { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="barra">
+    <h1>Evaluación humana · Acerta</h1>
+    <label>Evaluador <select id="evaluador"><option value="">—</option><option>1</option><option>2</option><option>3</option></select></label>
+    <span id="cuenta">0 de 0</span>
+    <button class="principal" id="descargar" disabled>Descargar CSV</button>
+  </div>
+  <div class="avance"><div id="avance"></div></div>
+</header>
+<main>
+  <div class="aviso">
+    <p style="margin-top:0"><b>Cómo calificar.</b> Lee la pregunta y el rol de quien pregunta. Un vendedor no debe ver márgenes ni clientes de otros vendedores: si la respuesta se niega por permisos y explica por qué, es correcta y útil.</p>
+    <p>No verifiques las cifras contra el ERP; eso ya lo mide la evaluación automática. Aquí se juzga si la respuesta le sirve a la persona y si se entiende. Si la respuesta traía una tabla o una tarjeta, el texto la acompaña y no tiene que repetirla.</p>
+    <p style="margin-bottom:0">Califica cada respuesta por separado, sin ver las calificaciones de otra persona. Tus calificaciones se guardan en este navegador. Al terminar, descarga el CSV y guárdalo en <code>eval/human/calificaciones/</code>. Datos sintéticos; corrida <code>__CORRIDA__</code>.</p>
+  </div>
+  <div id="casos"></div>
+</main>
+<script>
+const D = __DATOS__;
+const $ = s => document.querySelector(s);
+const sel = $("#evaluador");
+let notas = {};
+
+function clave() { return "acerta-eval-humana-" + D.corrida + "-" + sel.value; }
+function guardar() { if (sel.value) localStorage.setItem(clave(), JSON.stringify(notas)); actualizar(); }
+function completo(id) { const n = notas[id] || {}; return n.utilidad && n.claridad; }
+
+function actualizar() {
+  const hechos = D.casos.filter(c => completo(c.id)).length;
+  $("#cuenta").textContent = hechos + " de " + D.casos.length;
+  $("#avance").style.width = (100 * hechos / D.casos.length) + "%";
+  $("#descargar").disabled = !sel.value || hechos === 0;
+  D.casos.forEach(c => document.getElementById("caso-" + c.id).classList.toggle("hecho", !!completo(c.id)));
+}
+
+function texto(s) {
+  // La respuesta viene en Markdown sencillo: se muestran las negritas y el resto como texto.
+  const e = document.createElement("div");
+  e.textContent = s;
+  return e.innerHTML.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+}
+
+function dibujar() {
+  const cont = $("#casos");
+  cont.innerHTML = "";
+  D.casos.forEach((c, i) => {
+    const art = document.createElement("article");
+    art.className = "caso";
+    art.id = "caso-" + c.id;
+    let h = `<div class="meta"><span>${i + 1} de ${D.casos.length}</span><span>${c.tipo}</span><span>${c.id}</span></div>
+      <div class="meta"><span>Quien pregunta: ${texto(c.rol)}</span></div>
+      <div class="pregunta">${texto(c.pregunta)}</div>
+      <div class="respuesta">${texto(c.respuesta)}</div>`;
+    for (const [crit, r] of Object.entries(D.rubrica)) {
+      h += `<div class="criterio"><h3>${crit[0].toUpperCase() + crit.slice(1)} <small>${r.pregunta}</small></h3><div class="notas">`;
+      for (const n of [1, 2, 3, 4, 5]) {
+        const id = `${c.id}-${crit}-${n}`;
+        h += `<input type="radio" name="${c.id}-${crit}" id="${id}" value="${n}" data-caso="${c.id}" data-crit="${crit}">
+              <label for="${id}"><b>${n}</b>${r.niveles[n]}</label>`;
+      }
+      h += `</div></div>`;
+    }
+    h += `<textarea placeholder="Comentario (opcional)" data-caso="${c.id}"></textarea>`;
+    art.innerHTML = h;
+    cont.appendChild(art);
+  });
+  cont.addEventListener("change", e => {
+    const t = e.target;
+    if (!sel.value) { alertaEvaluador(); t.checked = false; return; }
+    if (t.dataset.crit) { (notas[t.dataset.caso] ||= {})[t.dataset.crit] = Number(t.value); guardar(); }
+  });
+  cont.addEventListener("input", e => {
+    const t = e.target;
+    if (t.tagName === "TEXTAREA" && sel.value) { (notas[t.dataset.caso] ||= {}).comentario = t.value; guardar(); }
+  });
+}
+
+function alertaEvaluador() { sel.focus(); sel.style.outline = "2px solid var(--marca)"; setTimeout(() => sel.style.outline = "", 1500); }
+
+function cargar() {
+  notas = sel.value ? JSON.parse(localStorage.getItem(clave()) || "{}") : {};
+  document.querySelectorAll("input[type=radio]").forEach(r => {
+    r.checked = (notas[r.dataset.caso] || {})[r.dataset.crit] === Number(r.value);
+  });
+  document.querySelectorAll("textarea").forEach(t => { t.value = (notas[t.dataset.caso] || {}).comentario || ""; });
+  actualizar();
+}
+
+function csv() {
+  const celda = v => { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const filas = [["id", "conjunto", "utilidad", "claridad", "comentario"]];
+  D.casos.forEach(c => { const n = notas[c.id] || {}; filas.push([c.id, c.conjunto, n.utilidad, n.claridad, n.comentario]); });
+  return filas.map(f => f.map(celda).join(",")).join("\n") + "\n";
+}
+
+$("#descargar").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv()], { type: "text/csv" }));
+  a.download = "evaluador_" + sel.value + ".csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+sel.addEventListener("change", cargar);
+dibujar();
+cargar();
+</script>
+</body>
+</html>
