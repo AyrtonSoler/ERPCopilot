@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { formatoCelda, formatoFecha, formatoMetrica, iniciales, periodoCorto, variacion } from "./formato";
+import {
+  decimalesColumna,
+  formatoCelda,
+  formatoFecha,
+  formatoMetrica,
+  iniciales,
+  periodoCorto,
+  mesCorto,
+  variacion,
+} from "./formato";
 
 // Intl usa espacios no separables; se normalizan para comparar.
 const n = (s: string) => s.replace(/\s/g, " ");
@@ -39,7 +48,21 @@ describe("periodoCorto", () => {
     expect(periodoCorto("últimos 90 días (2026-09-02 a 2026-11-30)")).toBe("2 sep – 30 nov 2026");
     expect(periodoCorto("algo raro")).toBe("algo raro");
   });
+  it("abrevia el mes de una serie", () => {
+    expect(mesCorto("2026-11")).toBe("nov 26");
+    expect(mesCorto("otro")).toBe("otro");
+  });
   it("toma las iniciales de nombre y apellido", () => {
     expect(iniciales("Ricardo Méndez Ortiz")).toBe("RM");
+  });
+});
+
+describe("decimalesColumna", () => {
+  it("usa un decimal fijo si algún valor tiene fracción", () => {
+    expect(decimalesColumna([18, 17.5, null])).toBe(1);
+    expect(decimalesColumna([3, 40, ""])).toBe(0);
+    expect(formatoCelda(18, "numero", 1)).toBe("18.0");
+    expect(formatoCelda(1010.25, "numero", 1)).toBe("1,010.3");
+    expect(formatoCelda(35, "numero", 0)).toBe("35");
   });
 });

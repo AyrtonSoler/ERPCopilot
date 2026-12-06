@@ -332,6 +332,8 @@ class ResultadoPantalla(BaseModel):
     por_pagina: int
     filtros: dict[str, str]
     campos_ocultos: list[str] = Field(default_factory=list)
+    # Etiquetas de las mismas columnas, para mostrarlas en la interfaz.
+    etiquetas_ocultas: list[str] = Field(default_factory=list)
     alcance_aplicado: str | None = None
     datos_sinteticos: bool = True
 
@@ -492,7 +494,7 @@ def consultar_pantalla(
         visibles, ocultos = [], []
         for c in p.columnas:
             if c.origen and not campos.columnas_visibles(acceso, c.origen[0], [c.origen[1]]):
-                ocultos.append(c.nombre)
+                ocultos.append(c)
             else:
                 visibles.append(c)
         where = " AND ".join(f"({c})" for c in condiciones)
@@ -513,7 +515,8 @@ def consultar_pantalla(
         pagina=pagina,
         por_pagina=por_pagina,
         filtros=filtros,
-        campos_ocultos=ocultos,
+        campos_ocultos=[c.nombre for c in ocultos],
+        etiquetas_ocultas=[c.etiqueta for c in ocultos],
         alcance_aplicado=alcance,
     )
 

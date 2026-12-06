@@ -49,14 +49,30 @@ export function formatoMetrica(
   }
 }
 
-/** Celda de una pantalla del ERP según el tipo de columna. */
-export function formatoCelda(valor: unknown, tipo: string): string {
+/**
+ * Decimales de una columna numérica: 1 si algún valor tiene fracción, 0 si
+ * todos son enteros. Así una columna no mezcla "18" con "17.5".
+ */
+export function decimalesColumna(valores: unknown[]): 0 | 1 {
+  return valores.some((v) => v !== null && v !== "" && !Number.isInteger(Number(v))) ? 1 : 0;
+}
+
+const fijo = [
+  new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }),
+  new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+];
+
+/**
+ * Celda de una pantalla del ERP según el tipo de columna. `decimales` fija los
+ * decimales de una columna numérica (ver `decimalesColumna`).
+ */
+export function formatoCelda(valor: unknown, tipo: string, decimales?: 0 | 1): string {
   if (valor === null || valor === undefined || valor === "") return "—";
   switch (tipo) {
     case "moneda":
       return moneda.format(Number(valor));
     case "numero":
-      return numero.format(Number(valor));
+      return decimales === undefined ? numero.format(Number(valor)) : fijo[decimales].format(Number(valor));
     case "booleano":
       return valor ? "Sí" : "No";
     case "fecha":
@@ -107,6 +123,12 @@ export function periodoCorto(periodo: string | null | undefined): string {
       : `${MESES[m1 - 1]} ${a1} – ${MESES[m2 - 1]} ${a2}`;
   }
   return `${d1} ${MESES[m1 - 1]} – ${d2} ${MESES[m2 - 1]} ${a2}`;
+}
+
+/** "2026-11" → "nov 26" (eje de una serie mensual). */
+export function mesCorto(mes: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(mes);
+  return m ? `${MESES[Number(m[2]) - 1]} ${m[1].slice(2)}` : mes;
 }
 
 /** Iniciales para el avatar: "Ricardo Méndez Ortiz" → "RM". */

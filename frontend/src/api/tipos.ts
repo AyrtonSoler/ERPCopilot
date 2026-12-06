@@ -70,6 +70,8 @@ export interface ResultadoPantalla {
   por_pagina: number;
   filtros: Record<string, string>;
   campos_ocultos: string[];
+  /** Etiquetas legibles de las columnas ocultas (mismo orden). */
+  etiquetas_ocultas?: string[];
   alcance_aplicado: string | null;
   datos_sinteticos: boolean;
 }
@@ -90,7 +92,18 @@ export interface Inicio {
   rol: string;
   fecha_corte: string;
   tarjetas: Tarjeta[];
+  tendencia?: Tendencia | null;
   datos_sinteticos: boolean;
+}
+
+/** Serie mensual (últimos 12 meses) de la métrica principal del tablero. */
+export interface Tendencia {
+  metrica: string;
+  titulo: string;
+  unidad: string | null;
+  periodo: string;
+  puntos: { mes: string; valor: number | null }[];
+  alcance_aplicado: string | null;
 }
 
 // ---------------------------------------------------------- transacciones

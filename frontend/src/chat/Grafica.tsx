@@ -73,9 +73,21 @@ export default function Grafica({ opcion }: { opcion: Record<string, unknown> })
       ...opcion,
       // El título y el periodo ya aparecen encima de la gráfica.
       title: { show: false },
-      legend: { bottom: 0, icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: "#475569" } },
+      legend: {
+        bottom: 0,
+        icon: "roundRect",
+        itemWidth: 10,
+        itemHeight: 10,
+        textStyle: { color: "#475569" },
+        ...(opcion.legend as Record<string, unknown> | undefined),
+      },
       xAxis: { ...xAxis, name: "", axisLabel: { color: "#64748b" }, axisLine: { lineStyle: { color: "#cbd5e1" } } },
       yAxis: ejes,
+      // Barras con ancho máximo y esquinas suaves: con dos o tres categorías
+      // ECharts las estira a todo el ancho y la gráfica pierde proporción.
+      series: (opcion.series as Record<string, unknown>[] | undefined)?.map((s) =>
+        s.type === "bar" ? { barMaxWidth: 48, itemStyle: { borderRadius: [3, 3, 0, 0] }, ...s } : s,
+      ),
       tooltip: {
         trigger: "axis",
         valueFormatter: undefined,

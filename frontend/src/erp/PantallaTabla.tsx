@@ -17,7 +17,7 @@ import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { ErrorApi, api } from "../api/cliente";
 import type { FiltroPantalla, PantallaMenu, ResultadoPantalla } from "../api/tipos";
 import { Aviso, BOTON, CAMPO, Cargando, EncabezadoPagina, Insignia } from "../ui/comunes";
-import { esNumerica, formatoCelda } from "../ui/formato";
+import { decimalesColumna, esNumerica, formatoCelda } from "../ui/formato";
 
 const POR_PAGINA = 50;
 
@@ -37,6 +37,19 @@ const TONO_ESTATUS: Record<string, "info" | "exito" | "neutro" | "alerta"> = {
 };
 
 const textoEstatus = (v: string) => (v.charAt(0).toUpperCase() + v.slice(1)).replace(/_/g, " ");
+
+/** Columnas de texto que guardan una clave (p. ej. "distribuidor") y se muestran con mayúscula inicial. */
+const CLAVES_LEGIBLES = new Set(["tipo", "categoria"]);
+
+/**
+ * Columnas numéricas que señalan un riesgo: el valor se resalta cuando cruza el
+ * umbral. El color no es la única señal, la cifra sigue a la vista.
+ */
+const RESALTE: Partial<Record<string, (v: number) => string | null>> = {
+  dias_cobertura: (v) => (v < 15 ? "font-medium text-amber-700" : null),
+  dias_vencida: (v) => (v > 0 ? "font-medium text-red-700" : null),
+  dias_atraso: (v) => (v > 0 ? "font-medium text-red-700" : null),
+};
 
 /** Filtros de la URL que la pantalla reconoce (el resto se ignora). */
 export function filtrosDeUrl(params: URLSearchParams, pantalla: PantallaMenu): Record<string, string> {
@@ -76,7 +89,10 @@ function CampoFiltro({
     );
   }
   return (
-    <label htmlFor={id} className="flex min-w-[10rem] flex-col gap-1 text-xs font-medium text-slate-600">
+    <label
+      htmlFor={id}
+      className={`flex flex-col gap-1 text-xs font-medium text-slate-600 ${f.tipo === "texto" ? "min-w-[15rem]" : "min-w-[10rem]"}`}
+    >
       {f.etiqueta}
       {f.tipo === "opciones" ? (
         <select id={id} value={valor} onChange={(e) => cambiar(e.target.value)} className={CAMPO}>
@@ -171,6 +187,23 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
   const hasta = datos ? Math.min(datos.total, pagina * datos.por_pagina) : 0;
   const entero = (n: number) => n.toLocaleString("es-MX");
 
+  // Si la pantalla tiene estatus, las banderas (p. ej. "Atrasado") se muestran
+  // como insignia junto al estatus en lugar de ocupar una columna propia.
+  const conEstatus = datos?.columnas.some((c) => c.nombre === "estatus") ?? false;
+  const banderas = conEstatus ? (datos?.columnas.filter((c) => c.tipo === "booleano") ?? []) : [];
+  const columnas = datos?.columnas.filter((c) => !banderas.includes(c)) ?? [];
+
+  // Decimales por columna numérica, calculados sobre la página visible.
+  const decimales: Record<string, 0 | 1> = {};
+  for (const c of columnas) {
+    if (c.tipo === "numero") decimales[c.nombre] = decimalesColumna(datos!.filas.map((f) => f[c.nombre]));
+  }
+  const resalte = (columna: string, valor: unknown) => {
+    const regla = RESALTE[columna];
+    return regla && valor !== null && valor !== undefined && valor !== "" ? regla(Number(valor)) : null;
+  };
+  const ocultas = datos ? (datos.etiquetas_ocultas ?? datos.campos_ocultos) : [];
+
   return (
     <div className="flex flex-col gap-4">
       <EncabezadoPagina
@@ -205,9 +238,7 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
         <p className="flex items-center gap-1.5 text-xs text-slate-500">
           <Info className="h-3.5 w-3.5" aria-hidden />
           {datos.alcance_aplicado && <span>Mostrando {datos.alcance_aplicado}.</span>}
-          {datos.campos_ocultos.length > 0 && (
-            <span>Columnas no disponibles para tu rol: {datos.campos_ocultos.join(", ")}.</span>
-          )}
+          {ocultas.length > 0 && <span>Columnas no disponibles para tu rol: {ocultas.join(", ")}.</span>}
         </p>
       )}
       {error && <Aviso tono="error">{error}</Aviso>}
@@ -222,7 +253,7 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
             <table className="min-w-full text-[13px]">
               <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs text-slate-500 shadow-[inset_0_-1px_0_#e2e8f0]">
                 <tr>
-                  {datos.columnas.map((c) => (
+                  {columnas.map((c) => (
                     <th
                       key={c.nombre}
                       scope="col"
@@ -236,28 +267,46 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
               <tbody className="divide-y divide-slate-100">
                 {datos.filas.length === 0 && (
                   <tr>
-                    <td colSpan={datos.columnas.length} className="px-3 py-12 text-center text-sm text-slate-500">
+                    <td colSpan={columnas.length} className="px-3 py-12 text-center text-sm text-slate-500">
                       No hay registros que coincidan con los filtros.
                     </td>
                   </tr>
                 )}
                 {datos.filas.map((f, i) => (
                   <tr key={i} className="hover:bg-slate-50">
-                    {datos.columnas.map((c) => (
+                    {columnas.map((c) => (
                       <td
                         key={c.nombre}
-                        className={`whitespace-nowrap px-3 py-2 text-slate-800 ${esNumerica(c.tipo) ? "text-right tabular-nums" : ""}`}
+                        title={c.tipo === "texto" && typeof f[c.nombre] === "string" ? (f[c.nombre] as string) : undefined}
+                        className={`whitespace-nowrap px-3 py-2 ${
+                          esNumerica(c.tipo)
+                            ? `text-right tabular-nums ${resalte(c.nombre, f[c.nombre]) ?? "text-slate-800"}`
+                            : c.tipo === "texto" && c.nombre !== "estatus"
+                              ? "max-w-[16rem] truncate text-slate-800"
+                              : "text-slate-800"
+                        }`}
                       >
                         {c.nombre === "estatus" && typeof f[c.nombre] === "string" ? (
-                          <Insignia tono={TONO_ESTATUS[f[c.nombre] as string] ?? "neutro"}>
-                            {textoEstatus(f[c.nombre] as string)}
-                          </Insignia>
+                          <span className="flex items-center gap-1">
+                            <Insignia tono={TONO_ESTATUS[f[c.nombre] as string] ?? "neutro"}>
+                              {textoEstatus(f[c.nombre] as string)}
+                            </Insignia>
+                            {banderas
+                              .filter((b) => f[b.nombre])
+                              .map((b) => (
+                                <Insignia key={b.nombre} tono="error">
+                                  {b.etiqueta}
+                                </Insignia>
+                              ))}
+                          </span>
+                        ) : CLAVES_LEGIBLES.has(c.nombre) && typeof f[c.nombre] === "string" ? (
+                          textoEstatus(f[c.nombre] as string)
                         ) : c.tipo === "booleano" ? (
                           f[c.nombre] ? (
                             <Insignia tono="error">{c.etiqueta}</Insignia>
                           ) : null
                         ) : (
-                          formatoCelda(f[c.nombre], c.tipo)
+                          formatoCelda(f[c.nombre], c.tipo, decimales[c.nombre])
                         )}
                       </td>
                     ))}
