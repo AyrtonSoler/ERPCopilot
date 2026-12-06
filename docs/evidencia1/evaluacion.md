@@ -116,6 +116,7 @@ La tabla correcta bajó dos puntos sin cambios en la capa analítica: es la vari
 ## 7. Limitaciones
 
 - El conjunto es de 134 casos escritos por el mismo autor del sistema. Las preguntas reflejan lo que el autor espera que pregunten los usuarios, y un piloto con usuarios reales debe ampliar el conjunto con sus preguntas.
+- La evaluación humana la hizo un solo evaluador, el autor del sistema, sobre 20 respuestas. No permite medir el acuerdo entre evaluadores y puede ser favorable; la fase 3 del plan de adopción la repite con al menos dos evaluadores independientes.
 - Los datos transaccionales son sintéticos. Los patrones (estacionalidad, anomalías) son plausibles, pero no reproducen la complejidad de un ERP productivo.
 - El juez de RAGAS es otro modelo de lenguaje. Haiku 5.5 es más barato que el modelo evaluado, y sus calificaciones de fidelidad tienen variación entre corridas.
 - Las métricas de seguridad cubren los ataques conocidos del conjunto. Una tasa de 0 % en 25 ataques no garantiza resistencia a ataques nuevos, por lo que el red-teaming debe repetirse con cada cambio de prompt o de modelo.
