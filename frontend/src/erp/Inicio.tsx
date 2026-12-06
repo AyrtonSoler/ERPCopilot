@@ -1,7 +1,7 @@
 /**
  * Inicio por rol. Los indicadores los decide el servidor (`GET /erp/inicio`):
  * un vendedor ve su cartera, el COO ve operación, etc. Debajo va "Tu tablero":
- * las gráficas que el usuario le pidió a Acerta ("agrega a mi inicio las
+ * las gráficas que el usuario le pidió a Vera ("agrega a mi inicio las
  * ventas por CEDIS") o fijó desde una respuesta. Cuando el copiloto agrega o
  * quita una, el inicio se recarga solo (evento EVENTO_TABLERO).
  *
@@ -241,7 +241,7 @@ function TuTablero({ widgets, area, alQuitar }: { widgets: WidgetInicio[]; area:
       <div className="flex items-end justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Tu tablero</h2>
-          <p className="text-sm text-slate-500">Gráficas que le pediste a Acerta. Se actualizan con cada visita.</p>
+          <p className="text-sm text-slate-500">Las gráficas que agregues desde el chat. Se recalculan cada vez que entras.</p>
         </div>
       </div>
       {widgets.length === 0 ? (
@@ -251,7 +251,7 @@ function TuTablero({ widgets, area, alQuitar }: { widgets: WidgetInicio[]; area:
               <LayoutGrid className="h-5 w-5" aria-hidden />
             </span>
             <p className="text-sm text-slate-600">
-              Pídele a Acerta la gráfica que quieras ver aquí. Por ejemplo:
+              Aún no agregas gráficas. Pídele a Vera, por ejemplo:
               <span className="mt-0.5 block font-medium text-slate-900">«{idea}»</span>
             </p>
           </div>
@@ -260,7 +260,7 @@ function TuTablero({ widgets, area, alQuitar }: { widgets: WidgetInicio[]; area:
             onClick={() => window.dispatchEvent(new CustomEvent(EVENTO_PREGUNTAR, { detail: idea }))}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-grafito-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-grafito-800"
           >
-            Pedírselo <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            Pedírsela <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
       ) : (

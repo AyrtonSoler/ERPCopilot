@@ -28,6 +28,24 @@ export function Logo({ className = "h-7 w-7", fondo = true }: { className?: stri
   );
 }
 
+/**
+ * Avatar de Vera, la asistente: un círculo naranja con una «V» blanca. Es
+ * distinto del símbolo de Acerta (el producto) para que la asistente tenga
+ * identidad propia dentro de la app.
+ */
+export function AvatarVera({ className = "h-7 w-7" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-marca-400 to-marca-700 shadow-sm ring-1 ring-inset ring-white/25 ${className}`}
+      aria-hidden
+    >
+      <svg viewBox="0 0 32 32" className="h-[62%] w-[62%]">
+        <path d="M8.5 9.5 16 23l7.5-13.5" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
+
 /** Logotipo completo: símbolo y nombre. `claro` es para fondos oscuros. */
 export function Marca({ claro = false, grande = false }: { claro?: boolean; grande?: boolean }) {
   return (

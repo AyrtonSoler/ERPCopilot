@@ -34,7 +34,7 @@ import { Inicio } from "./erp/Inicio";
 import { PantallaTabla } from "./erp/PantallaTabla";
 import { Transacciones } from "./erp/Transacciones";
 import { ProveedorSesion, useSesion } from "./sesion/Sesion";
-import { AREAS, Avatar, BOTON, DatosSinteticos, Logo, Marca, nombreNivel } from "./ui/comunes";
+import { AREAS, Avatar, AvatarVera, BOTON, DatosSinteticos, Marca, nombreNivel } from "./ui/comunes";
 
 const ICONOS: Record<string, LucideIcon> = {
   inicio: LayoutDashboard,
@@ -309,7 +309,9 @@ function Aplicacion() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-3 backdrop-blur lg:px-6">
+        {/* z-30: el encabezado crea su propio contexto de apilamiento (backdrop-blur);
+            sin él, el menú de usuario quedaba debajo de las tarjetas animadas. */}
+        <header className="relative z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-3 backdrop-blur lg:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <button type="button" className={`${BOTON.icono} lg:hidden`} onClick={() => setMenuMovil(true)} aria-label="Abrir menú">
               <IconoMenu className="h-5 w-5" />
@@ -327,9 +329,9 @@ function Aplicacion() {
                   : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
-              <Logo className="h-6 w-6" fondo={!chatVisible} />
+              <AvatarVera className="h-6 w-6" />
               <span>
-                <span className="hidden sm:inline">Pregúntale a </span>Acerta
+                <span className="hidden sm:inline">Pregúntale a </span>Vera
               </span>
             </button>
             <MenuUsuario />

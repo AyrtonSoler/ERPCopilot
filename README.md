@@ -1,7 +1,7 @@
 # Acerta — copiloto del ERP (TC3094)
 
-**Acerta** (acero + acertar) es un copiloto conversacional embebido en un ERP web.
-Responde, analiza, navega, arma tu tablero de inicio y propone transacciones usando
+**Acerta** (acero + acertar) es un copiloto conversacional embebido en un ERP web. Dentro
+de la app, el copiloto es **Vera**, la asistente a la que el usuario le escribe. Responde, analiza, navega, arma tu tablero de inicio y propone transacciones usando
 solo los datos de la empresa, con los permisos del usuario que pregunta. La demo usa el catálogo y los documentos públicos de TYASA; **todos los datos
 transaccionales son sintéticos y no representan cifras de TYASA**.
 
