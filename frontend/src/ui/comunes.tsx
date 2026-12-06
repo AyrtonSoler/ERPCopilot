@@ -6,43 +6,78 @@
  */
 
 import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { iniciales } from "./formato";
 
-/** Símbolo de Acerta: un lingote (rombo) con la marca de verificado. */
+/** Ids únicos para los degradados de cada SVG (varios logos conviven en la página). */
+function useIdSvg() {
+  return useId().replace(/:/g, "");
+}
+
+/**
+ * Símbolo de Acerta: una «A» de acero pulido con un lingote al rojo vivo en
+ * lugar del travesaño, sobre una placa de grafito. `fondo={false}` omite la
+ * placa para usarlo sobre superficies oscuras.
+ */
 export function Logo({ className = "h-7 w-7", fondo = true }: { className?: string; fondo?: boolean }) {
+  const id = useIdSvg();
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      {fondo && <rect width="64" height="64" rx="15" fill="#14161b" />}
-      <rect x="17" y="17" width="30" height="30" rx="6" transform="rotate(45 32 32)" fill="#f26b1d" />
-      <path
-        d="M23.5 32.5l5.5 5.5 11.5-12"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <defs>
+        <linearGradient id={`${id}p`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#2a2e37" />
+          <stop offset="1" stopColor="#0f1115" />
+        </linearGradient>
+        <linearGradient id={`${id}a`} x1="0.15" y1="0" x2="0.85" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.55" stopColor="#d9dde4" />
+          <stop offset="1" stopColor="#8f98a8" />
+        </linearGradient>
+        <radialGradient id={`${id}l`} cx="0.4" cy="0.35" r="0.75">
+          <stop offset="0" stopColor="#ffc285" />
+          <stop offset="0.5" stopColor="#f26b1d" />
+          <stop offset="1" stopColor="#b6410b" />
+        </radialGradient>
+        <radialGradient id={`${id}b`}>
+          <stop offset="0" stopColor="#f26b1d" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#f26b1d" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {fondo && (
+        <>
+          <rect width="64" height="64" rx="15" fill={`url(#${id}p)`} />
+          <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#fff" strokeOpacity="0.08" strokeWidth="1.5" />
+        </>
+      )}
+      <circle cx="32" cy="39" r="13" fill={`url(#${id}b)`} />
+      <path d="M12 51 28 13h8l16 38h-8L32 22.5 20 51z" fill={`url(#${id}a)`} />
+      <rect x="27" y="34" width="10" height="10" rx="2.2" transform="rotate(45 32 39)" fill={`url(#${id}l)`} />
     </svg>
   );
 }
 
 /**
- * Avatar de Vera, la asistente: un círculo naranja con una «V» blanca. Es
- * distinto del símbolo de Acerta (el producto) para que la asistente tenga
- * identidad propia dentro de la app.
+ * Avatar de Vera, la asistente: esfera naranja con una «V» que también es una
+ * palomita de verificado, y un destello. Se distingue del símbolo de Acerta
+ * (el producto) para que la asistente tenga identidad propia.
  */
 export function AvatarVera({ className = "h-7 w-7" }: { className?: string }) {
+  const id = useIdSvg();
   return (
-    <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-marca-400 to-marca-700 shadow-sm ring-1 ring-inset ring-white/25 ${className}`}
-      aria-hidden
-    >
-      <svg viewBox="0 0 32 32" className="h-[62%] w-[62%]">
-        <path d="M8.5 9.5 16 23l7.5-13.5" fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
+    <svg viewBox="0 0 64 64" className={`shrink-0 drop-shadow-sm ${className}`} aria-hidden>
+      <defs>
+        <radialGradient id={`${id}e`} cx="0.32" cy="0.26" r="0.9">
+          <stop offset="0" stopColor="#ffb67a" />
+          <stop offset="0.5" stopColor="#f26b1d" />
+          <stop offset="1" stopColor="#9c3608" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="32" fill={`url(#${id}e)`} />
+      <circle cx="32" cy="32" r="31" fill="none" stroke="#fff" strokeOpacity="0.28" strokeWidth="2" />
+      <path d="M18.5 25.5 29 45.5 41.5 21.5" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M50.5 8.5q.9 4.6 5.5 5.5-4.6.9-5.5 5.5-.9-4.6-5.5-5.5 4.6-.9 5.5-5.5z" fill="#fff" />
+    </svg>
   );
 }
 

@@ -239,10 +239,7 @@ function TuTablero({ widgets, area, alQuitar }: { widgets: WidgetInicio[]; area:
   return (
     <section className="flex flex-col gap-3" aria-label="Tu tablero">
       <div className="flex items-end justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">Tu tablero</h2>
-          <p className="text-sm text-slate-500">Las gráficas que agregues desde el chat. Se recalculan cada vez que entras.</p>
-        </div>
+        <h2 className="text-base font-semibold text-slate-900">Tu tablero</h2>
       </div>
       {widgets.length === 0 ? (
         <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-slate-300 bg-white/60 px-5 py-6 sm:flex-row sm:items-center sm:justify-between">
@@ -250,9 +247,9 @@ function TuTablero({ widgets, area, alQuitar }: { widgets: WidgetInicio[]; area:
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-marca-50 text-marca-600">
               <LayoutGrid className="h-5 w-5" aria-hidden />
             </span>
-            <p className="text-sm text-slate-600">
-              Aún no agregas gráficas. Pídele a Vera, por ejemplo:
-              <span className="mt-0.5 block font-medium text-slate-900">«{idea}»</span>
+            <p className="text-sm">
+              <span className="block font-medium text-slate-900">Sin gráficas</span>
+              <span className="block text-slate-500">«{idea}»</span>
             </p>
           </div>
           <button
@@ -260,7 +257,7 @@ function TuTablero({ widgets, area, alQuitar }: { widgets: WidgetInicio[]; area:
             onClick={() => window.dispatchEvent(new CustomEvent(EVENTO_PREGUNTAR, { detail: idea }))}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-grafito-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-grafito-800"
           >
-            Pedírsela <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            Pedir a Vera <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
       ) : (

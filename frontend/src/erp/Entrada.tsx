@@ -69,9 +69,6 @@ export function Entrada() {
             <br />
             a tu ERP.
           </h1>
-          <p className="mt-5 max-w-md animate-subir text-base text-slate-300 [animation-delay:160ms] sm:text-lg">
-            Ventas, inventario, cobranza y producción. Pregunta en español y recibe las cifras del ERP.
-          </p>
         </div>
         <div className="relative hidden animate-aparecer text-xs text-acero [animation-delay:300ms] lg:block">
           <DatosSinteticos />
@@ -82,7 +79,7 @@ export function Entrada() {
       <section className="flex flex-col justify-center rounded-t-3xl bg-slate-50 px-4 py-8 sm:px-8 lg:rounded-l-3xl lg:rounded-tr-none lg:px-14">
         <div className="mx-auto w-full max-w-md animate-subir [animation-delay:120ms]">
           <h2 className="text-xl font-semibold text-slate-900">Iniciar sesión</h2>
-          <p className="mt-0.5 text-sm text-slate-500">Elige una cuenta de la demostración</p>
+          <p className="mt-0.5 text-sm text-slate-500">Elige una cuenta</p>
 
           <div className="tarjeta mt-5 p-1.5">
             {error && (
