@@ -51,7 +51,18 @@ function valorDetalle(k: string, v: unknown): string {
   return formatoCelda(v, typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? "fecha" : "texto");
 }
 
-const etiqueta = (k: string) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+/** Etiquetas de los campos del detalle; el resto se arma de la clave ("fecha_entrega" → "Fecha entrega"). */
+const ETIQUETAS: Record<string, string> = {
+  cedis: "CEDIS",
+  cedis_origen: "CEDIS origen",
+  cedis_destino: "CEDIS destino",
+  iva: "IVA",
+  sku: "SKU",
+  rfc: "RFC",
+  precio_t: "Precio/t",
+  fecha_entrega: "Entrega",
+};
+const etiqueta = (k: string) => ETIQUETAS[k] ?? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 function Detalle({ detalle }: { detalle: Record<string, unknown> }) {
   const simples = Object.entries(detalle).filter(([, v]) => !Array.isArray(v));
