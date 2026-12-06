@@ -5,6 +5,21 @@ de la app, el copiloto es **Vera**, la asistente a la que el usuario le escribe.
 solo los datos de la empresa, con los permisos del usuario que pregunta. La demo usa el catálogo y los documentos públicos de TYASA; **todos los datos
 transaccionales son sintéticos y no representan cifras de TYASA**.
 
+## Entregas
+
+| Evidencia | Documento | Contenido |
+| --- | --- | --- |
+| 1 | [`docs/evidencia1/nota_tecnica.md`](docs/evidencia1/nota_tecnica.md) | Nota técnica de despliegue y costos (1-2 páginas) |
+| 1 | [`docs/evidencia1/evaluacion.md`](docs/evidencia1/evaluacion.md) | Conjunto de prueba, métricas automáticas, evaluación humana e interpretación |
+| 1 | [`eval/reports/`](eval/reports/) y [`eval/human/agregado.md`](eval/human/agregado.md) | Resultados de la corrida final y de la evaluación humana |
+| 1 | [`docs/owasp_mapping.md`](docs/owasp_mapping.md) | Guardrails, reintentos y circuit breaker, justificados por riesgo |
+| 2 | [`docs/evidencia2/caso_negocio.md`](docs/evidencia2/caso_negocio.md) | TCO, beneficios, ROI, VPN, periodo de recuperación, sensibilidad, madurez y plan de adopción |
+| 2 | [`docs/evidencia2/gobernanza.md`](docs/evidencia2/gobernanza.md) | AI Act, LFPDPPP y GDPR, sesgos, auditoría, políticas de uso y comunicación de riesgos |
+
+El modelo financiero se recalcula con `uv run python docs/evidencia2/caso_negocio.py`.
+
+## Otros documentos
+
 | Documento | Contenido |
 | --- | --- |
 | [`docs/ERPCopilot_DesignDocument.md`](docs/ERPCopilot_DesignDocument.md) | Diseño: alcance, roles, arquitectura, diferenciadores |
@@ -15,7 +30,7 @@ transaccionales son sintéticos y no representan cifras de TYASA**.
 | [`eval/README.md`](eval/README.md) | Evaluación y red-teaming: conjuntos, métricas, reporte |
 | [`docs/PLAN.md`](docs/PLAN.md) | Plan de desarrollo por fases |
 
-Estado: Evidencia 1 completa (fases 0 a 9).
+Estado: Evidencias 1 y 2 completas.
 
 ## Qué hace
 
