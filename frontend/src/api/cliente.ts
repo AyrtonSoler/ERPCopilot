@@ -13,6 +13,12 @@ import type {
   UsuarioDemo,
 } from "./tipos";
 
+/** Aviso entre el copiloto y el inicio: el tablero personal cambió. */
+export const EVENTO_TABLERO = "acerta:tablero";
+export const avisarTablero = () => window.dispatchEvent(new Event(EVENTO_TABLERO));
+/** Pide al copiloto que envíe una pregunta (p. ej. desde una sugerencia del inicio). */
+export const EVENTO_PREGUNTAR = "acerta:preguntar";
+
 export const BASE = "/api";
 
 /** Error de la API con el código HTTP y el `detail` de FastAPI. */
@@ -60,6 +66,7 @@ async function pedir<T>(ruta: string, init: RequestInit = {}): Promise<T> {
     headers: cabeceras({ "Content-Type": "application/json" }),
   });
   if (r.status === 401 && token) alExpirar();
+  if (r.status === 204) return undefined as T;
   if (!r.ok) {
     let detalle: unknown = null;
     try {
@@ -92,4 +99,8 @@ export const api = {
   aprobar: (id: string) => pedir<Transaccion>(`/transacciones/${id}/aprobar`, enviar()),
   rechazar: (id: string, motivo?: string) =>
     pedir<Transaccion>(`/transacciones/${id}/rechazar`, enviar({ motivo })),
+  fijarEnInicio: (titulo: string, consulta: Record<string, unknown>, visual = "auto") =>
+    pedir<{ id: string }>("/erp/tablero", enviar({ titulo, consulta, visual })),
+  quitarDeInicio: (id: string) =>
+    pedir<void>(`/erp/tablero/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };

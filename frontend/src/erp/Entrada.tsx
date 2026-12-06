@@ -1,7 +1,8 @@
 /**
- * Inicio de sesión de la demo: un selector de cuentas al estilo de los
- * proveedores de identidad (Microsoft, Google). No hay contraseñas; la API
- * firma la sesión con JWT y aplica los permisos del rol elegido.
+ * Inicio de sesión de la demo. A la izquierda, la marca; a la derecha, un
+ * selector de cuentas al estilo de los proveedores de identidad (Microsoft,
+ * Google). No hay contraseñas: la API firma la sesión con JWT y aplica los
+ * permisos del rol elegido.
  */
 
 import { ChevronRight, Loader2 } from "lucide-react";
@@ -10,7 +11,26 @@ import { useEffect, useState } from "react";
 import { api } from "../api/cliente";
 import type { UsuarioDemo } from "../api/tipos";
 import { useSesion } from "../sesion/Sesion";
-import { AREAS, Avatar, Aviso, Cargando, DatosSinteticos } from "../ui/comunes";
+import { AREAS, Avatar, Aviso, Cargando, DatosSinteticos, Marca } from "../ui/comunes";
+
+/** Fondo de la marca: rejilla tenue y un brillo naranja, como acero al rojo. */
+function FondoMarca() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-marca-500/25 blur-3xl" />
+      <div className="absolute -bottom-48 right-[-8rem] h-[30rem] w-[30rem] rounded-full bg-marca-700/20 blur-3xl" />
+      <div
+        className="absolute inset-0 opacity-[0.07]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+          maskImage: "radial-gradient(ellipse at 30% 40%, black 30%, transparent 75%)",
+        }}
+      />
+    </div>
+  );
+}
 
 export function Entrada() {
   const { entrar } = useSesion();
@@ -37,60 +57,76 @@ export function Entrada() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-slate-100 px-4 py-10">
-      <div className="w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-6 pb-5 pt-6">
-          <div className="flex items-center gap-2.5">
-            <img src="/icono.svg" alt="" className="h-8 w-8" />
-            <span className="text-base font-semibold text-slate-900">Copiloto ERP</span>
-          </div>
-          <h1 className="mt-5 text-lg font-semibold text-slate-900">Iniciar sesión</h1>
-          <p className="mt-0.5 text-sm text-slate-500">Selecciona una cuenta</p>
+    <main className="grid min-h-dvh bg-grafito-900 lg:grid-cols-[1.1fr_1fr]">
+      <section className="relative flex flex-col justify-between overflow-hidden px-6 py-8 text-white sm:px-10 lg:px-14 lg:py-12">
+        <FondoMarca />
+        <div className="relative animate-subir">
+          <Marca claro />
         </div>
+        <div className="relative my-10 max-w-lg lg:my-0">
+          <h1 className="animate-subir font-display text-4xl font-semibold leading-[1.05] tracking-tight [animation-delay:80ms] sm:text-5xl lg:text-6xl">
+            Pregúntale
+            <br />
+            a tu ERP.
+          </h1>
+          <p className="mt-5 max-w-md animate-subir text-base text-slate-300 [animation-delay:160ms] sm:text-lg">
+            Ventas, inventario, cobranza y producción en una conversación. Cada cifra sale del ERP y se
+            comprueba antes de mostrarse.
+          </p>
+        </div>
+        <div className="relative hidden animate-aparecer text-xs text-acero [animation-delay:300ms] lg:block">
+          <DatosSinteticos />
+          <span className="ml-2">Entorno de demostración. Las cifras no representan datos de TYASA.</span>
+        </div>
+      </section>
 
-        <div className="px-2 py-2">
-          {error && (
-            <div className="px-4 py-2">
-              <Aviso tono="error">{error}</Aviso>
-            </div>
-          )}
-          {!usuarios && !error && (
-            <div className="px-4 py-3">
-              <Cargando />
-            </div>
-          )}
-          <ul className="flex flex-col">
-            {usuarios?.map((u) => (
-              <li key={u.username}>
-                <button
-                  type="button"
-                  onClick={() => elegir(u.username)}
-                  disabled={entrando !== null}
-                  className="group flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60"
-                >
-                  <Avatar nombre={u.nombre} area={u.area} grande />
-                  <span className="min-w-0 flex-1 leading-tight">
-                    <span className="block truncate text-sm font-medium text-slate-900">{u.nombre}</span>
-                    <span className="block truncate text-xs text-slate-500">
-                      {u.rol_nombre} · {AREAS[u.area] ?? u.area}
+      <section className="flex flex-col justify-center rounded-t-3xl bg-slate-50 px-4 py-8 sm:px-8 lg:rounded-l-3xl lg:rounded-tr-none lg:px-14">
+        <div className="mx-auto w-full max-w-md animate-subir [animation-delay:120ms]">
+          <h2 className="text-xl font-semibold text-slate-900">Iniciar sesión</h2>
+          <p className="mt-0.5 text-sm text-slate-500">Elige una cuenta de la demostración</p>
+
+          <div className="tarjeta mt-5 p-1.5">
+            {error && (
+              <div className="px-3 py-2">
+                <Aviso tono="error">{error}</Aviso>
+              </div>
+            )}
+            {!usuarios && !error && (
+              <div className="px-3 py-3">
+                <Cargando />
+              </div>
+            )}
+            <ul className="escalonado flex flex-col">
+              {usuarios?.map((u) => (
+                <li key={u.username}>
+                  <button
+                    type="button"
+                    onClick={() => elegir(u.username)}
+                    disabled={entrando !== null}
+                    className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-marca-600 disabled:opacity-60"
+                  >
+                    <Avatar nombre={u.nombre} area={u.area} grande />
+                    <span className="min-w-0 flex-1 leading-tight">
+                      <span className="block truncate text-sm font-medium text-slate-900">{u.nombre}</span>
+                      <span className="block truncate text-xs text-slate-500">
+                        {u.rol_nombre} · {AREAS[u.area] ?? u.area}
+                      </span>
                     </span>
-                  </span>
-                  {entrando === u.username ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label="Entrando" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-slate-500" aria-hidden />
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
+                    {entrando === u.username ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-marca-600" aria-label="Entrando" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-marca-600" aria-hidden />
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="mt-4 flex items-center justify-center gap-2 text-center text-xs text-slate-500 lg:hidden">
+            <DatosSinteticos /> No representan datos de TYASA.
+          </p>
         </div>
-      </div>
-
-      <footer className="mt-6 flex flex-col items-center gap-1.5 text-center text-xs text-slate-500">
-        <DatosSinteticos />
-        <span>Entorno de demostración. Las cifras no representan datos de TYASA.</span>
-      </footer>
+      </section>
     </main>
   );
 }

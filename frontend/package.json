@@ -11,6 +11,8 @@
     "lint": "tsc -b --noEmit && eslint ."
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/inter-tight": "^5.3.1",
     "echarts": "^6.1.0",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",

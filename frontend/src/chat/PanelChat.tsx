@@ -12,11 +12,11 @@ import {
   ChevronRight,
   ExternalLink,
   Info,
+  LayoutGrid,
   Loader2,
   ShieldAlert,
   ShieldCheck,
   SquarePen,
-  Sparkles,
   Square,
   X,
 } from "lucide-react";
@@ -24,11 +24,11 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Link } from "react-router";
 
-import { ErrorApi } from "../api/cliente";
+import { avisarTablero, ErrorApi, EVENTO_PREGUNTAR } from "../api/cliente";
 import { conversar } from "../api/sse";
 import type { EventoGuardrail, EventoVerificacion } from "../api/tipos";
 import { useSesion } from "../sesion/Sesion";
-import { BOTON } from "../ui/comunes";
+import { BOTON, Logo } from "../ui/comunes";
 import { NOMBRES_HERRAMIENTA, aplicarEvento, cerrarTurno, enCurso, nuevoTurno } from "./estado";
 import type { Bloque, Turno } from "./estado";
 import { TablaChat } from "./TablaChat";
@@ -87,7 +87,7 @@ const SUGERENCIAS: Record<string, string[]> = {
 
 const VERIFICACION: Record<string, { texto: string; clase: string } | null> = {
   verificada: { texto: "Verificado", clase: "text-emerald-700" },
-  corregida: { texto: "Corregido", clase: "text-blue-700" },
+  corregida: { texto: "Corregido", clase: "text-marca-700" },
   abstencion: { texto: "Sin respaldo suficiente", clase: "text-amber-700" },
   sin_contenido: null,
   no_aplica: null,
@@ -149,10 +149,10 @@ function VistaBloque({ b, enviar, alNavegar }: { b: Bloque; enviar: (t: string) 
         <Link
           to={b.enlace.ruta}
           onClick={alNavegar}
-          className="group flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm hover:border-blue-300 hover:bg-blue-50/40"
+          className="group flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm hover:border-marca-300 hover:bg-marca-50/40"
         >
           <span className="flex min-w-0 items-center gap-2.5">
-            <ExternalLink className="h-4 w-4 shrink-0 text-blue-700" aria-hidden />
+            <ExternalLink className="h-4 w-4 shrink-0 text-marca-700" aria-hidden />
             <span className="min-w-0">
               <span className="block font-medium text-slate-900">{b.enlace.titulo}</span>
               {Object.keys(b.enlace.filtros).length > 0 && (
@@ -162,7 +162,7 @@ function VistaBloque({ b, enviar, alNavegar }: { b: Bloque; enviar: (t: string) 
               )}
             </span>
           </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-blue-700" aria-hidden />
+          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-marca-700" aria-hidden />
         </Link>
       );
     case "transaccion": {
@@ -181,6 +181,32 @@ function VistaBloque({ b, enviar, alNavegar }: { b: Bloque; enviar: (t: string) 
         />
       );
     }
+    case "tablero":
+      return b.tablero.accion === "agregado" ? (
+        <Link
+          to="/inicio"
+          onClick={alNavegar}
+          className="group flex items-center justify-between gap-3 rounded-lg border border-marca-200 bg-marca-50/60 px-3 py-2.5 text-sm hover:bg-marca-50"
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-marca-500 text-white">
+              <LayoutGrid className="h-4 w-4" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-medium text-slate-900">Agregada a tu inicio</span>
+              <span className="block truncate text-xs text-slate-600">{b.tablero.titulo}</span>
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-marca-700">
+            Ver inicio <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          </span>
+        </Link>
+      ) : (
+        <p className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          <LayoutGrid className="h-4 w-4 text-slate-400" aria-hidden />
+          Se quitó «{b.tablero.titulo}» de tu inicio.
+        </p>
+      );
     case "aclaracion":
       return (
         <div className="flex flex-col gap-2 text-sm">
@@ -191,7 +217,7 @@ function VistaBloque({ b, enviar, alNavegar }: { b: Bloque; enviar: (t: string) 
                 key={c}
                 type="button"
                 onClick={() => enviar(c)}
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 hover:border-blue-400 hover:text-blue-800"
+                className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 hover:border-marca-400 hover:text-marca-800"
               >
                 {c}
               </button>
@@ -261,10 +287,14 @@ function VistaTurno({ t, enviar, alNavegar }: { t: Turno; enviar: (t: string) =>
   const corriendo = t.herramientas.filter((h) => h.estado === "corriendo");
   return (
     <li className="flex flex-col gap-3">
-      <p className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-900">
+      <p className="ml-auto max-w-[85%] animate-subir whitespace-pre-wrap rounded-2xl rounded-br-md bg-grafito-900 px-3.5 py-2 text-sm text-white">
         {t.pregunta}
       </p>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5 animate-aparecer">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+          <Logo className="h-5 w-5" />
+          Acerta
+        </p>
         {t.guardrails.map((g, i) => (
           <AvisoGuardrail key={i} g={g} />
         ))}
@@ -318,6 +348,14 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
 
   useEffect(() => () => cancelar.current?.abort(), []);
 
+  // Preguntas que llegan desde fuera del panel (sugerencias del inicio).
+  const enviarRef = useRef<(t: string) => void>(() => {});
+  useEffect(() => {
+    const oir = (e: Event) => enviarRef.current(String((e as CustomEvent).detail ?? ""));
+    window.addEventListener(EVENTO_PREGUNTAR, oir);
+    return () => window.removeEventListener(EVENTO_PREGUNTAR, oir);
+  }, []);
+
   async function enviar(texto: string) {
     const mensaje = texto.trim();
     if (!mensaje || ocupado) return;
@@ -336,6 +374,8 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
         (e) => {
           actualizar((t) => aplicarEvento(t, e));
           if (e.tipo === "fin") setConversacionId(e.conversacion_id);
+          // El inicio se recarga solo cuando el copiloto cambia el tablero.
+          if (e.tipo === "tablero") avisarTablero();
         },
         control.signal,
       );
@@ -354,6 +394,10 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
       cancelar.current = null;
     }
   }
+
+  useEffect(() => {
+    enviarRef.current = enviar;
+  });
 
   function nueva() {
     cancelar.current?.abort();
@@ -377,10 +421,13 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
 
   return (
     <section className="flex h-full min-h-0 flex-col bg-white" aria-label="Copiloto">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <Sparkles className="h-4 w-4 text-blue-700" aria-hidden />
-          Copiloto
+      <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4">
+        <h2 className="flex items-center gap-2.5">
+          <Logo className="h-7 w-7" />
+          <span className="leading-tight">
+            <span className="block font-display text-base font-semibold tracking-[-0.01em] text-slate-900">Acerta</span>
+            <span className="block text-[11px] font-normal text-slate-500">Copiloto del ERP</span>
+          </span>
         </h2>
         <div className="flex items-center gap-0.5">
           {turnos.length > 0 && (
@@ -398,11 +445,15 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {turnos.length === 0 ? (
-          <div className="flex flex-col gap-5 pt-6">
+          <div className="escalonado flex flex-col gap-6 pt-6">
             <div>
-              <p className="text-base font-semibold text-slate-900">Hola, {usuario?.nombre.split(" ")[0]}</p>
-              <p className="mt-0.5 text-sm text-slate-500">
-                Consulta indicadores, políticas o registros del ERP.
+              <Logo className="h-11 w-11" />
+              <p className="mt-4 font-display text-xl font-semibold tracking-tight text-slate-900">
+                Hola, {usuario?.nombre.split(" ")[0]}. ¿Qué quieres saber?
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Pregunta por ventas, inventario, cobranza o producción. Cada cifra sale del ERP y se revisa
+                antes de mostrarse.
               </p>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -413,9 +464,10 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
                     <button
                       type="button"
                       onClick={() => enviar(s)}
-                      className="w-full rounded-md border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50/40 hover:text-slate-900"
+                      className="group flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-left text-sm text-slate-700 shadow-sm transition hover:-translate-y-px hover:border-marca-300 hover:text-slate-900"
                     >
                       {s}
+                      <ArrowUp className="h-3.5 w-3.5 shrink-0 rotate-45 text-slate-300 transition group-hover:text-marca-600" aria-hidden />
                     </button>
                   </li>
                 ))}
@@ -433,14 +485,14 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
       </div>
 
       <form onSubmit={alEnviar} className="shrink-0 border-t border-slate-200 p-3">
-        <div className="flex items-end gap-2 rounded-lg border border-slate-300 bg-white px-2.5 py-2 shadow-sm focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-600/20">
+        <div className="flex items-end gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 shadow-sm transition focus-within:border-marca-500 focus-within:ring-4 focus-within:ring-marca-500/15">
           <textarea
             value={entrada}
             onChange={(e) => setEntrada(e.target.value)}
             onKeyDown={alTeclear}
             rows={1}
             maxLength={8000}
-            placeholder="Escribe una pregunta"
+            placeholder="Pregúntale a Acerta"
             aria-label="Mensaje para el copiloto"
             className="max-h-40 min-h-[1.5rem] flex-1 resize-none bg-transparent py-0.5 text-sm text-slate-900 [field-sizing:content] placeholder:text-slate-400 focus:outline-none"
           />
@@ -450,7 +502,7 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
               onClick={() => cancelar.current?.abort()}
               aria-label="Detener"
               title="Detener"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-900 text-white hover:bg-slate-700"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white hover:bg-slate-700"
             >
               <Square className="h-3 w-3 fill-current" />
             </button>
@@ -460,7 +512,7 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
               disabled={!entrada.trim()}
               aria-label="Enviar"
               title="Enviar"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-blue-700 text-white hover:bg-blue-800 disabled:bg-slate-200 disabled:text-slate-400"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-marca-600 text-white transition hover:bg-marca-700 disabled:bg-slate-200 disabled:text-slate-400"
             >
               <ArrowUp className="h-4 w-4" />
             </button>

@@ -287,6 +287,118 @@
         }
       }
     },
+    "/erp/tablero": {
+      "post": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Fijar En Inicio",
+        "description": "Fija una consulta del copiloto en el inicio (\"Fijar en inicio\").\n\nLa consulta se valida y ejecuta con los permisos del usuario antes de\nguardarla, igual que si la hubiera pedido en el chat.",
+        "operationId": "fijar_en_inicio_erp_tablero_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuevoWidget"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Widget"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/erp/tablero/{widget_id}": {
+      "delete": {
+        "tags": [
+          "erp"
+        ],
+        "summary": "Quitar De Inicio",
+        "description": "Quita una gráfica del inicio. Solo las propias (RLS por usuario).",
+        "operationId": "quitar_de_inicio_erp_tablero__widget_id__delete",
+        "parameters": [
+          {
+            "name": "widget_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Widget Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/erp/{pantalla}": {
       "get": {
         "tags": [
@@ -703,6 +815,246 @@
         ],
         "title": "ColumnaPantalla"
       },
+      "ColumnaTabla": {
+        "properties": {
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "etiqueta": {
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "dimension",
+              "metrica"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unidad"
+          }
+        },
+        "required": [
+          "nombre",
+          "etiqueta",
+          "tipo"
+        ],
+        "title": "ColumnaTabla",
+        "type": "object"
+      },
+      "ConsultaEstructurada": {
+        "properties": {
+          "metricas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Metricas"
+          },
+          "dimensiones": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Dimensiones"
+          },
+          "filtros": {
+            "items": {
+              "$ref": "#/components/schemas/Filtro"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Filtros"
+          },
+          "periodo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Periodo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Si se omite, se usa todo el historial disponible."
+          },
+          "orden": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Orden"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limite": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Limite",
+            "default": 100
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metricas"
+        ],
+        "title": "ConsultaEstructurada",
+        "description": "Consulta analítica que el LLM propone y el compilador valida."
+      },
+      "EventoTabla": {
+        "properties": {
+          "tipo": {
+            "const": "tabla",
+            "default": "tabla",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "id": {
+            "description": "Id de la llamada a herramienta que la produjo.",
+            "title": "Id",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "columnas": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnaTabla"
+            },
+            "title": "Columnas",
+            "type": "array"
+          },
+          "filas": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Filas",
+            "type": "array"
+          },
+          "periodo": {
+            "title": "Periodo",
+            "type": "string"
+          },
+          "fecha_corte": {
+            "title": "Fecha Corte",
+            "type": "string"
+          },
+          "alcance_aplicado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Alcance Aplicado"
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Advertencias",
+            "type": "array"
+          },
+          "truncado": {
+            "default": false,
+            "title": "Truncado",
+            "type": "boolean"
+          },
+          "sql": {
+            "description": "Para el botón 'ver consulta'.",
+            "title": "Sql",
+            "type": "string"
+          },
+          "parametros": {
+            "items": {},
+            "title": "Parametros",
+            "type": "array"
+          },
+          "consulta": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Consulta estructurada, para fijar la tabla en el inicio.",
+            "title": "Consulta"
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "columnas",
+          "filas",
+          "periodo",
+          "fecha_corte",
+          "sql"
+        ],
+        "title": "EventoTabla",
+        "type": "object"
+      },
+      "Filtro": {
+        "properties": {
+          "dimension": {
+            "type": "string",
+            "title": "Dimension",
+            "description": "Nombre de una dimensión del catálogo."
+          },
+          "operador": {
+            "type": "string",
+            "enum": [
+              "en",
+              "no_en"
+            ],
+            "title": "Operador",
+            "description": "`en`: el valor está en la lista; `no_en`: lo excluye.",
+            "default": "en"
+          },
+          "valores": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Valores",
+            "description": "Etiquetas o claves de la dimensión (p. ej. 'CEDIS Mérida' o 'MER')."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "dimension",
+          "valores"
+        ],
+        "title": "Filtro"
+      },
       "FiltroPantalla": {
         "properties": {
           "nombre": {
@@ -774,6 +1126,23 @@
             "type": "array",
             "title": "Tarjetas"
           },
+          "tendencia": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tendencia"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetInicio"
+            },
+            "type": "array",
+            "title": "Widgets"
+          },
           "datos_sinteticos": {
             "type": "boolean",
             "title": "Datos Sinteticos",
@@ -788,6 +1157,41 @@
           "tarjetas"
         ],
         "title": "Inicio"
+      },
+      "NuevoWidget": {
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Titulo"
+          },
+          "consulta": {
+            "$ref": "#/components/schemas/ConsultaEstructurada"
+          },
+          "visual": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "barras",
+              "barras_horizontales",
+              "barras_apiladas",
+              "lineas",
+              "area",
+              "dona",
+              "mapa_calor",
+              "tabla"
+            ],
+            "title": "Visual",
+            "default": "auto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "titulo",
+          "consulta"
+        ],
+        "title": "NuevoWidget"
       },
       "Opcion": {
         "properties": {
@@ -806,6 +1210,26 @@
           "etiqueta"
         ],
         "title": "Opcion"
+      },
+      "Orden": {
+        "properties": {
+          "por": {
+            "type": "string",
+            "title": "Por",
+            "description": "Métrica o dimensión de la consulta."
+          },
+          "descendente": {
+            "type": "boolean",
+            "title": "Descendente",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "por"
+        ],
+        "title": "Orden"
       },
       "PantallaMenu": {
         "properties": {
@@ -891,6 +1315,92 @@
         ],
         "title": "PerfilUsuario"
       },
+      "Periodo": {
+        "properties": {
+          "relativo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "este_mes",
+                  "mes_anterior",
+                  "mes_actual_y_anterior",
+                  "este_trimestre",
+                  "trimestre_anterior",
+                  "trimestre_actual_y_anterior",
+                  "este_anio",
+                  "anio_anterior",
+                  "anio_actual_y_anterior",
+                  "ultimos_30_dias",
+                  "ultimos_90_dias",
+                  "ultimos_12_meses",
+                  "todo"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relativo",
+            "description": "Periodo relativo a la fecha de corte del ERP."
+          },
+          "desde": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desde",
+            "description": "Inicio del rango (inclusive)."
+          },
+          "hasta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta",
+            "description": "Fin del rango (inclusive)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Periodo",
+        "description": "Periodo relativo a la fecha de corte, o un rango explícito de fechas."
+      },
+      "PuntoTendencia": {
+        "properties": {
+          "mes": {
+            "type": "string",
+            "title": "Mes"
+          },
+          "valor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mes",
+          "valor"
+        ],
+        "title": "PuntoTendencia"
+      },
       "Rechazo": {
         "properties": {
           "motivo": {
@@ -959,6 +1469,13 @@
             },
             "type": "array",
             "title": "Campos Ocultos"
+          },
+          "etiquetas_ocultas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Etiquetas Ocultas"
           },
           "alcance_aplicado": {
             "anyOf": [
@@ -1124,6 +1641,21 @@
               }
             ],
             "title": "Alcance Aplicado"
+          },
+          "serie": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Serie",
+            "description": "Últimos meses, para la minigráfica de la tarjeta."
           }
         },
         "type": "object",
@@ -1135,6 +1667,61 @@
           "periodo"
         ],
         "title": "Tarjeta"
+      },
+      "Tendencia": {
+        "properties": {
+          "metrica": {
+            "type": "string",
+            "title": "Metrica"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "periodo": {
+            "type": "string",
+            "title": "Periodo"
+          },
+          "puntos": {
+            "items": {
+              "$ref": "#/components/schemas/PuntoTendencia"
+            },
+            "type": "array",
+            "title": "Puntos"
+          },
+          "alcance_aplicado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alcance Aplicado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metrica",
+          "titulo",
+          "unidad",
+          "periodo",
+          "puntos"
+        ],
+        "title": "Tendencia",
+        "description": "Serie mensual de la primera métrica del tablero que tiene comparación."
       },
       "Transaccion": {
         "properties": {
@@ -1343,6 +1930,102 @@
         ],
         "title": "ValidationError"
       },
+      "Widget": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "visual": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "barras",
+              "barras_horizontales",
+              "barras_apiladas",
+              "lineas",
+              "area",
+              "dona",
+              "mapa_calor",
+              "tabla"
+            ],
+            "title": "Visual"
+          },
+          "consulta": {
+            "$ref": "#/components/schemas/ConsultaEstructurada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "titulo",
+          "visual",
+          "consulta"
+        ],
+        "title": "Widget"
+      },
+      "WidgetInicio": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "visual": {
+            "type": "string",
+            "title": "Visual"
+          },
+          "tabla": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventoTabla"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opcion": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opcion"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Por qué ya no se puede mostrar."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "titulo",
+          "visual"
+        ],
+        "title": "WidgetInicio",
+        "description": "Gráfica del tablero personal, ya ejecutada con los permisos de hoy."
+      },
       "EventoChat": {
         "discriminator": {
           "mapping": {
@@ -1357,6 +2040,7 @@
             "reemplazo": "#/components/schemas/EventoReemplazo",
             "ruta": "#/components/schemas/EventoRuta",
             "tabla": "#/components/schemas/EventoTabla",
+            "tablero": "#/components/schemas/EventoTablero",
             "token": "#/components/schemas/EventoToken",
             "transaccion": "#/components/schemas/EventoTransaccion",
             "verificacion": "#/components/schemas/EventoVerificacion"
@@ -1375,6 +2059,9 @@
           },
           {
             "$ref": "#/components/schemas/EventoTabla"
+          },
+          {
+            "$ref": "#/components/schemas/EventoTablero"
           },
           {
             "$ref": "#/components/schemas/EventoGrafica"
@@ -1407,45 +2094,6 @@
             "$ref": "#/components/schemas/EventoFin"
           }
         ]
-      },
-      "ColumnaTabla": {
-        "properties": {
-          "nombre": {
-            "title": "Nombre",
-            "type": "string"
-          },
-          "etiqueta": {
-            "title": "Etiqueta",
-            "type": "string"
-          },
-          "tipo": {
-            "enum": [
-              "dimension",
-              "metrica"
-            ],
-            "title": "Tipo",
-            "type": "string"
-          },
-          "unidad": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Unidad"
-          }
-        },
-        "required": [
-          "nombre",
-          "etiqueta",
-          "tipo"
-        ],
-        "title": "ColumnaTabla",
-        "type": "object"
       },
       "EventoAclaracion": {
         "properties": {
@@ -1850,91 +2498,38 @@
         "title": "EventoRuta",
         "type": "object"
       },
-      "EventoTabla": {
+      "EventoTablero": {
+        "description": "Se agregó o quitó una gráfica del inicio del usuario.",
         "properties": {
           "tipo": {
-            "const": "tabla",
-            "default": "tabla",
+            "const": "tablero",
+            "default": "tablero",
             "title": "Tipo",
             "type": "string"
           },
-          "id": {
-            "description": "Id de la llamada a herramienta que la produjo.",
-            "title": "Id",
+          "accion": {
+            "enum": [
+              "agregado",
+              "quitado"
+            ],
+            "title": "Accion",
+            "type": "string"
+          },
+          "id_widget": {
+            "title": "Id Widget",
             "type": "string"
           },
           "titulo": {
             "title": "Titulo",
             "type": "string"
-          },
-          "columnas": {
-            "items": {
-              "$ref": "#/components/schemas/ColumnaTabla"
-            },
-            "title": "Columnas",
-            "type": "array"
-          },
-          "filas": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Filas",
-            "type": "array"
-          },
-          "periodo": {
-            "title": "Periodo",
-            "type": "string"
-          },
-          "fecha_corte": {
-            "title": "Fecha Corte",
-            "type": "string"
-          },
-          "alcance_aplicado": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Alcance Aplicado"
-          },
-          "advertencias": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Advertencias",
-            "type": "array"
-          },
-          "truncado": {
-            "default": false,
-            "title": "Truncado",
-            "type": "boolean"
-          },
-          "sql": {
-            "description": "Para el botón 'ver consulta'.",
-            "title": "Sql",
-            "type": "string"
-          },
-          "parametros": {
-            "items": {},
-            "title": "Parametros",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "titulo",
-          "columnas",
-          "filas",
-          "periodo",
-          "fecha_corte",
-          "sql"
+          "accion",
+          "id_widget",
+          "titulo"
         ],
-        "title": "EventoTabla",
+        "title": "EventoTablero",
         "type": "object"
       },
       "EventoToken": {

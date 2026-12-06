@@ -158,7 +158,7 @@ export function TarjetaTransaccion({ datos }: { datos: DatosTarjeta }) {
 
   return (
     <article
-      className="flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white"
+      className="tarjeta flex animate-subir flex-col overflow-hidden"
       aria-label={`Transacción: ${datos.resumen}`}
     >
       <header className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 px-4 py-3">

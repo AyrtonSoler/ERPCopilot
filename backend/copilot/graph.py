@@ -101,7 +101,11 @@ class Especialista:
 
 ESPECIALISTAS: dict[str, Especialista] = {
     "analista": Especialista(
-        "analista", frozenset({"consultar_metrica", "describir_catalogo"} | LECTURA)
+        "analista",
+        frozenset(
+            {"consultar_metrica", "describir_catalogo", "agregar_al_tablero", "quitar_del_tablero"}
+            | LECTURA
+        ),
     ),
     "navegacion": Especialista(
         "navegacion",
@@ -374,7 +378,7 @@ def construir_grafo(deps: Dependencias):
                         mensaje=res.mensaje,
                     )
                 )
-                for ev in eventos_de_resultado(uso_h["id"], res):
+                for ev in eventos_de_resultado(uso_h["id"], res, args):
                     escribir(ev)
                 llamadas.append(
                     {

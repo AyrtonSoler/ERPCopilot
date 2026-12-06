@@ -82,7 +82,7 @@ function CampoFiltro({
           type="checkbox"
           checked={valor === "si"}
           onChange={(e) => cambiar(e.target.checked ? "si" : "")}
-          className="h-4 w-4 accent-blue-700"
+          className="h-4 w-4 accent-marca-700"
         />
         {f.etiqueta}
       </label>
@@ -246,7 +246,7 @@ export function PantallaTabla({ pantalla }: { pantalla: PantallaMenu }) {
 
       {datos && (
         <section
-          className={`overflow-hidden rounded-lg border border-slate-200 bg-white transition-opacity ${cargando ? "opacity-60" : ""}`}
+          className={`tarjeta overflow-hidden transition-opacity ${cargando ? "opacity-60" : ""}`}
           aria-live="polite"
         >
           <div className="max-h-[calc(100dvh-17rem)] overflow-auto">
