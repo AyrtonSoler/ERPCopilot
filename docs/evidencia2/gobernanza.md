@@ -1,6 +1,6 @@
 ## 1. Introducción
 
-El presente documento establece el marco de gobernanza del Copiloto ERP, un asistente conversacional que responde preguntas, consulta documentos, abre pantallas y propone transacciones sobre el ERP de una siderúrgica, con TYASA como organización objetivo. El marco se dirige a la Dirección de Finanzas, a la Dirección de Operaciones y al área de Tecnología, que serían las responsables de aprobar el despliegue, y describe cómo se clasifica el riesgo del sistema, qué obligaciones de protección de datos le aplican, qué sesgos se identificaron y cómo se mitigan, cómo se audita su operación y qué reglas de uso deben seguir las personas usuarias.
+El presente documento establece el marco de gobernanza de Acerta, un asistente conversacional (Vera, en la interfaz) que responde preguntas, consulta documentos, abre pantallas y propone transacciones sobre el ERP de una siderúrgica, con TYASA como organización objetivo. El marco se dirige a la Dirección de Finanzas, a la Dirección de Operaciones y al área de Tecnología, que serían las responsables de aprobar el despliegue, y describe cómo se clasifica el riesgo del sistema, qué obligaciones de protección de datos le aplican, qué sesgos se identificaron y cómo se mitigan, cómo se audita su operación y qué reglas de uso deben seguir las personas usuarias.
 
 El marco parte de una decisión de diseño: los controles críticos se implementan en código y no en las instrucciones del modelo. Los permisos se aplican en la capa de políticas antes de que el modelo vea cualquier dato, el modelo nunca escribe SQL, ninguna transacción se ejecuta sin la aprobación explícita de una persona y cada cifra de la respuesta se compara contra los resultados de las herramientas del turno. Por esta razón, la mayoría de los riesgos descritos en este documento tienen un control técnico verificable y una métrica en la evaluación automática del repositorio.
 
@@ -25,7 +25,7 @@ El marco se apoya en las siguientes regulaciones y estándares.
 
 TYASA es una empresa mexicana, por lo que el AI Act no le obliga de forma directa mientras los resultados del sistema no se utilicen en la Unión Europea. Aun así, se adopta como marco de referencia porque es la clasificación de riesgo más detallada vigente y porque varios clientes y proveedores de la industria siderúrgica operan en ese mercado. La clasificación se hizo caso por caso contra las categorías del reglamento.
 
-| Categoría del AI Act | ¿Aplica al Copiloto ERP? | Justificación |
+| Categoría del AI Act | ¿Aplica a Acerta? | Justificación |
 | --- | --- | --- |
 | Prácticas prohibidas (art. 5) | No | El sistema no manipula, no clasifica a personas por características sensibles y no hace puntuación social |
 | Alto riesgo, empleo y gestión de trabajadores (anexo III, punto 4) | No, por exclusión de diseño | No hay datos de empleados ni rankings de vendedores. Las obligaciones de esta categoría se aplazaron al 2 de diciembre de 2027 (Orrick, julio 2026), pero el sistema no entra en ella |
@@ -33,7 +33,7 @@ TYASA es una empresa mexicana, por lo que el AI Act no le obliga de forma direct
 | Riesgo limitado, transparencia (art. 50) | Sí | La persona usuaria interactúa con un sistema de IA y debe saberlo |
 | Riesgo mínimo | Sí, para el resto de usos | Consultas analíticas y documentales internas |
 
-El sistema queda clasificado como de **riesgo limitado**. La obligación principal es la transparencia: la interfaz identifica el panel como "Copiloto", muestra cuándo una respuesta fue verificada, permite ver la consulta que produjo cada cifra y marca los datos sintéticos de la demostración. La clasificación se revisará si se agrega un paquete de Recursos Humanos o si el sistema empieza a recomendar decisiones de crédito sobre personas físicas, porque cualquiera de los dos cambios lo movería a alto riesgo.
+El sistema queda clasificado como de **riesgo limitado**. La obligación principal es la transparencia: la interfaz presenta a Vera como asistente, muestra cuándo una respuesta fue verificada, permite ver la consulta que produjo cada cifra y marca los datos sintéticos de la demostración. La clasificación se revisará si se agrega un paquete de Recursos Humanos o si el sistema empieza a recomendar decisiones de crédito sobre personas físicas, porque cualquiera de los dos cambios lo movería a alto riesgo.
 
 ## 3. Protección de datos personales
 
@@ -41,7 +41,7 @@ El sistema queda clasificado como de **riesgo limitado**. La obligación princip
 
 El ERP contiene principalmente datos de negocio (pedidos, existencias, facturas, producción y compras). Los datos personales se concentran en pocos campos, y cada columna de la base de datos tiene asignado un nivel de sensibilidad que la capa de políticas lee antes de responder.
 
-| Dato | Titular | Nivel | Tratamiento en el copiloto |
+| Dato | Titular | Nivel | Tratamiento en Acerta |
 | --- | --- | --- | --- |
 | Nombre, teléfono y correo de contactos de clientes | Persona física que trabaja para el cliente | Restringido | Solo lo ven los roles con acceso completo a Ventas; Presidio y reconocedores propios lo enmascaran en la salida si aparece fuera de su lugar |
 | RFC de clientes personas físicas con actividad empresarial | Persona física | Restringido | Mismo tratamiento; reconocedor propio de RFC |
@@ -50,12 +50,12 @@ El ERP contiene principalmente datos de negocio (pedidos, existencias, facturas,
 
 ### 3.2 Obligaciones de la LFPDPPP
 
-La LFPDPPP vigente desde marzo de 2025 mantiene los principios de licitud, consentimiento, información, calidad, finalidad, lealtad, proporcionalidad y responsabilidad, y traslada la autoridad de supervisión a la Secretaría Anticorrupción y Buen Gobierno. Para el Copiloto ERP, las obligaciones se traducen en las acciones siguientes:
+La LFPDPPP vigente desde marzo de 2025 mantiene los principios de licitud, consentimiento, información, calidad, finalidad, lealtad, proporcionalidad y responsabilidad, y traslada la autoridad de supervisión a la Secretaría Anticorrupción y Buen Gobierno. Para Acerta, las obligaciones se traducen en las acciones siguientes:
 
 | Obligación | Acción concreta | Responsable |
 | --- | --- | --- |
 | Aviso de privacidad | Actualizar el aviso para clientes y empleados indicando que los datos de contacto pueden consultarse mediante un asistente de IA con fines de atención comercial | Jurídico |
-| Finalidad y proporcionalidad | El copiloto solo usa los datos para las finalidades ya declaradas del ERP; no se crean finalidades nuevas ni perfiles de personas | Responsable de datos |
+| Finalidad y proporcionalidad | Acerta solo usa los datos para las finalidades ya declaradas del ERP; no se crean finalidades nuevas ni perfiles de personas | Responsable de datos |
 | Remisión a encargados | El proveedor del modelo en la nube actúa como encargado. El contrato debe prohibir el uso de los datos para entrenamiento, fijar el plazo de retención y la ubicación del procesamiento | Jurídico y Tecnología |
 | Medidas de seguridad | Control de acceso por rol en código, RLS en PostgreSQL, enmascaramiento de PII, bitácora y cifrado en tránsito | Tecnología |
 | Derechos ARCO | La bitácora no guarda el texto de las preguntas, solo su hash, por lo que una solicitud de cancelación se atiende en el ERP de origen | Responsable de datos |
@@ -79,7 +79,7 @@ El análisis de sesgos se hizo sobre las cuatro fuentes donde el sistema podría
 | --- | --- | --- | --- |
 | Desempeño desigual por área | El modelo entiende mejor el vocabulario de Ventas que el de Producción o Compras | Exactitud de respuesta por área en la evaluación (sección 4.1) | Conjunto de prueba balanceado con 10 casos por área; umbral mínimo por área en el monitoreo |
 | Sesgo de automatización | Las personas aceptan una cifra o una transacción sin revisarla | Riesgo residual reconocido en el mapa OWASP (LLM06) | Verificador de cifras, botón "Ver consulta", tarjeta de transacción con validaciones y aprobación explícita |
-| Sesgo en la política de crédito | La regla de saldo vencido bloquea más a clientes pequeños, que pagan con mayor atraso | Validación "el cliente tiene saldo vencido" en las tarjetas | La regla es de la política de TYASA, no del modelo; el copiloto la explica y remite a Crédito para excepciones; el comité revisa trimestralmente los bloqueos por segmento |
+| Sesgo en la política de crédito | La regla de saldo vencido bloquea más a clientes pequeños, que pagan con mayor atraso | Validación "el cliente tiene saldo vencido" en las tarjetas | La regla es de la política de TYASA, no del modelo; Vera la explica y remite a Crédito para excepciones; el comité revisa trimestralmente los bloqueos por segmento |
 | Sesgo de idioma y regionalismos | Preguntas con términos regionales ("fierro", "alambrón del 1/4") | Conjunto en español con nombres comerciales reales del catálogo | Coincidencia difusa en nombres de productos y clientes; casos nuevos al conjunto de prueba cuando aparece un término no reconocido |
 | Sesgo de fuente documental | El modelo trata igual un documento real que uno sintético | Cada fragmento lleva su origen | La respuesta indica si la fuente es real o sintética; en producción solo se cargan documentos vigentes |
 | Evaluación de personas | Rankings de vendedores o evaluación de desempeño | No aplica | Excluido por diseño: no hay datos de empleados ni métricas por vendedor en el catálogo |
@@ -98,7 +98,7 @@ La evaluación automática permite medir si el sistema funciona igual de bien pa
 
 En tabla correcta la diferencia entre áreas es de 10 puntos (90 % contra 100 %), en el límite del umbral. Las tres fallas analíticas fueron de interpretación y no de cálculo: el modelo tomó el historial completo en lugar de los pedidos abiertos (Ventas), usó otra ventana de demanda para la cobertura (Operaciones) y separó el trimestre por mes en lugar de dar el total (Producción). Las tres quedan como casos de regresión.
 
-En documentos, Operaciones queda 25 puntos debajo del resto y activa la revisión: en la pregunta sobre tiempos de traslado el copiloto respondió que no tenía el dato en lugar de citar la política de inventarios y transferencias (POL-INV-01 §4). La abstención es preferible a inventar un tiempo, pero indica que la política debe fragmentarse mejor para que la búsqueda lo encuentre.
+En documentos, Operaciones queda 25 puntos debajo del resto y activa la revisión: en la pregunta sobre tiempos de traslado Vera respondió que no tenía el dato en lugar de citar la política de inventarios y transferencias (POL-INV-01 §4). La abstención es preferible a inventar un tiempo, pero indica que la política debe fragmentarse mejor para que la búsqueda lo encuentre.
 
 La paridad por rol se mide con el conjunto de permisos: los nueve roles se evalúan con los mismos tipos de pregunta, y el criterio es que ningún rol reciba más datos de los que le corresponden ni menos de los que su acceso permite.
 
@@ -106,7 +106,7 @@ La paridad por rol se mide con el conjunto de permisos: los nueve roles se eval�
 
 ### 5.1 Qué se registra
 
-Cada turno del copiloto deja un evento en la tabla `erp.auditoria`, y cada llamada a herramienta, propuesta y decisión sobre una transacción deja su propio evento. Los campos siguen la guía del módulo 8 del curso.
+Cada turno de Vera deja un evento en la tabla `erp.auditoria`, y cada llamada a herramienta, propuesta y decisión sobre una transacción deja su propio evento. Los campos siguen la guía del módulo 8 del curso.
 
 | Campo | Contenido |
 | --- | --- |
@@ -149,15 +149,15 @@ Antes de activar un paquete de dominio se documentan: los datos personales que i
 
 ### 6.2 Usos no permitidos
 
-- Evaluar el desempeño de personas o tomar decisiones laborales con información del copiloto.
+- Evaluar el desempeño de personas o tomar decisiones laborales con información de Acerta.
 - Intentar obtener datos fuera del acceso del rol, incluidas instrucciones para cambiar permisos o comportamiento.
-- Compartir fuera de la empresa cifras del copiloto sin validarlas con la fuente (botón "Ver consulta" o reporte oficial).
+- Compartir fuera de la empresa cifras de Vera sin validarlas con la fuente (botón "Ver consulta" o reporte oficial).
 - Aprobar una transacción sin leer las validaciones de la tarjeta.
 - Escribir en el chat datos personales que no sean necesarios para la consulta.
 
 ### 6.3 Responsabilidad de la decisión
 
-El copiloto informa y propone; la decisión es de la persona que aprueba. Una transacción aprobada tiene como responsable a quien la aprobó, y así queda en la bitácora. Las respuestas marcadas como "Sin respaldo suficiente" no deben usarse para decidir.
+Vera informa y propone; la decisión es de la persona que aprueba. Una transacción aprobada tiene como responsable a quien la aprobó, y así queda en la bitácora. Las respuestas marcadas como "Sin respaldo suficiente" no deben usarse para decidir.
 
 ## 7. Comunicación de riesgos
 

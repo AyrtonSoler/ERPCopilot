@@ -58,7 +58,7 @@ def crear_app(
         precarga.cancel()
 
     app = FastAPI(
-        title="Copiloto ERP TYASA (demo)",
+        title="Acerta · ERP TYASA (demo)",
         version="0.9.0",
         description="Copiloto conversacional sobre un ERP simulado. **Datos sintéticos**: no "
         "representan cifras de TYASA.",

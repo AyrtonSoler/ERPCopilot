@@ -1,4 +1,4 @@
-"""Caso de negocio del Copiloto ERP para TYASA (Evidencia 2).
+"""Caso de negocio de Acerta para TYASA (Evidencia 2).
 
 Calcula TCO por opción de despliegue (nube, local, híbrido), beneficios,
 ROI, VPN, payback, escenarios y sensibilidad a partir de supuestos explícitos.
