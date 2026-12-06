@@ -1,5 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="15" fill="#14161b"/>
-  <rect x="17" y="17" width="30" height="30" rx="6" transform="rotate(45 32 32)" fill="#f26b1d"/>
-  <path d="M23.5 32.5l5.5 5.5 11.5-12" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e37"/><stop offset="1" stop-color="#0f1115"/></linearGradient>
+    <linearGradient id="a" x1=".15" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#d9dde4"/><stop offset="1" stop-color="#8f98a8"/></linearGradient>
+    <radialGradient id="l" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffc285"/><stop offset=".5" stop-color="#f26b1d"/><stop offset="1" stop-color="#b6410b"/></radialGradient>
+    <radialGradient id="b"><stop offset="0" stop-color="#f26b1d" stop-opacity=".55"/><stop offset="1" stop-color="#f26b1d" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#p)"/>
+  <circle cx="32" cy="39" r="13" fill="url(#b)"/>
+  <path d="M12 51 28 13h8l16 38h-8L32 22.5 20 51z" fill="url(#a)"/>
+  <rect x="27" y="34" width="10" height="10" rx="2.2" transform="rotate(45 32 39)" fill="url(#l)"/>
 </svg>

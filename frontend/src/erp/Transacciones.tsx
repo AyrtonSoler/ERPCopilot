@@ -52,7 +52,6 @@ export function Transacciones() {
     <div className="flex flex-col gap-4">
       <EncabezadoPagina
         titulo="Transacciones"
-        subtitulo="Pedidos, pagos y transferencias que propuso Vera"
         acciones={
           <button type="button" onClick={() => setRecargas((n) => n + 1)} className={BOTON.secundario}>
             <RefreshCw className="h-4 w-4" aria-hidden />

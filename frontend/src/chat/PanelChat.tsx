@@ -107,7 +107,7 @@ function InsigniaVerificacion({ v }: { v: EventoVerificacion }) {
       title={
         v.cifras_sin_respaldo.length
           ? `Sin respaldo: ${v.cifras_sin_respaldo.join(", ")}`
-          : "Cada cifra coincide con los datos que se consultaron para esta respuesta."
+          : "Cifras comparadas con los datos consultados."
       }
     >
       <Icono className="h-3.5 w-3.5" aria-hidden />
@@ -426,7 +426,7 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
           <AvatarVera className="h-8 w-8" />
           <span className="leading-tight">
             <span className="block font-display text-base font-semibold tracking-[-0.01em] text-slate-900">Vera</span>
-            <span className="block text-[11px] font-normal text-slate-500">Asistente de Acerta</span>
+            <span className="block text-[11px] font-normal text-slate-500">Asistente</span>
           </span>
         </h2>
         <div className="flex items-center gap-0.5">
@@ -449,12 +449,11 @@ export function PanelChat({ alCerrar, alNavegar }: { alCerrar?: () => void; alNa
             <div>
               <AvatarVera className="h-11 w-11" />
               <p className="mt-4 font-display text-xl font-semibold tracking-tight text-slate-900">
-                Hola, {usuario?.nombre.split(" ")[0]}. Soy Vera.
+                Hola, {usuario?.nombre.split(" ")[0]}.
               </p>
-              <p className="mt-1 text-sm text-slate-500">Pregúntame por ventas, inventario, cobranza o producción.</p>
             </div>
             <div className="flex flex-col gap-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Para empezar</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sugerencias</p>
               <ul className="flex flex-col gap-1.5">
                 {sugerencias.map((s) => (
                   <li key={s}>
