@@ -5,14 +5,17 @@
  */
 
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { api } from "../api/cliente";
-import type { Inicio as DatosInicio, Tarjeta, Transaccion } from "../api/tipos";
+import type { Inicio as DatosInicio, Tarjeta, Tendencia, Transaccion } from "../api/tipos";
 import { useSesion } from "../sesion/Sesion";
 import { Aviso, EncabezadoPagina, Insignia } from "../ui/comunes";
-import { formatoFecha, formatoMetrica, formatoPorcentaje, periodoCorto, variacion } from "../ui/formato";
+import { formatoFecha, formatoMetrica, formatoPorcentaje, mesCorto, periodoCorto, variacion } from "../ui/formato";
+
+// ECharts se carga aparte, igual que en el chat, para no pesar en la primera carga.
+const Grafica = lazy(() => import("../chat/Grafica"));
 
 // Métricas en las que subir es malo (para el color de la variación).
 const MENOS_ES_MEJOR = new Set([
@@ -55,6 +58,32 @@ function TarjetaMetrica({ t }: { t: Tarjeta }) {
         {t.alcance_aplicado && v === null && <span className="text-slate-500">{t.alcance_aplicado}</span>}
       </div>
     </article>
+  );
+}
+
+/** Barras de los últimos 12 meses de la métrica principal del rol. */
+function TendenciaMensual({ t }: { t: Tendencia }) {
+  const opcion = {
+    xAxis: { type: "category", data: t.puntos.map((p) => mesCorto(p.mes)) },
+    yAxis: { type: "value", name: t.unidad ?? "" },
+    grid: { left: 8, right: 16, top: 28, bottom: 8, containLabel: true },
+    legend: { show: false },
+    series: [{ type: "bar", name: t.titulo, data: t.puntos.map((p) => p.valor) }],
+  };
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white">
+      <header className="flex items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <h2 className="text-sm font-semibold text-slate-900">{t.titulo} por mes</h2>
+        <span className="text-xs text-slate-500">
+          Últimos 12 meses{t.alcance_aplicado ? ` · ${t.alcance_aplicado}` : ""}
+        </span>
+      </header>
+      <div className="px-2 pb-1">
+        <Suspense fallback={<div className="h-64" />}>
+          <Grafica opcion={opcion} />
+        </Suspense>
+      </div>
+    </section>
   );
 }
 
@@ -149,6 +178,8 @@ export function Inicio() {
           ))}
         </section>
       )}
+
+      {datos?.tendencia && <TendenciaMensual t={datos.tendencia} />}
 
       {transacciona && <Pendientes />}
     </div>

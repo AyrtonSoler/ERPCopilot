@@ -43,11 +43,28 @@ class Tarjeta(BaseModel):
     alcance_aplicado: str | None = None
 
 
+class PuntoTendencia(BaseModel):
+    mes: str  # "2026-11"
+    valor: float | None
+
+
+class Tendencia(BaseModel):
+    """Serie mensual de la primera métrica del tablero que tiene comparación."""
+
+    metrica: str
+    titulo: str
+    unidad: str | None
+    periodo: str
+    puntos: list[PuntoTendencia]
+    alcance_aplicado: str | None = None
+
+
 class Inicio(BaseModel):
     usuario: str
     rol: str
     fecha_corte: str
     tarjetas: list[Tarjeta]
+    tendencia: Tendencia | None = None
     datos_sinteticos: bool = True
 
 
@@ -56,6 +73,37 @@ def _valor(conn, usuario, metrica, periodo):
     r = ejecutar_consulta(conn, q, usuario)
     v = r.filas[0][metrica] if r.filas else None
     return r, (float(v) if v is not None else None)
+
+
+def _tendencia(conn, usuario, t: Tarjeta) -> Tendencia | None:
+    """Últimos 12 meses de la métrica, por la misma capa semántica (y los mismos permisos)."""
+    q = ConsultaEstructurada(
+        metricas=[t.metrica], dimensiones=["mes"], periodo={"relativo": "ultimos_12_meses"}
+    )
+    try:
+        r = ejecutar_consulta(conn, q, usuario)
+    except (PermisoDenegado, ConsultaInvalida):
+        return None
+    puntos = sorted(
+        (
+            PuntoTendencia(
+                mes=str(f["mes"]),
+                valor=float(f[t.metrica]) if f[t.metrica] is not None else None,
+            )
+            for f in r.filas
+        ),
+        key=lambda p: p.mes,
+    )
+    if len(puntos) < 2:
+        return None
+    return Tendencia(
+        metrica=t.metrica,
+        titulo=t.titulo,
+        unidad=t.unidad,
+        periodo=r.periodo.descripcion,
+        puntos=puntos,
+        alcance_aplicado=r.alcance_aplicado,
+    )
 
 
 def tablero(conn: psycopg.Connection, usuario: Usuario, rol_nombre: str) -> Inicio:
@@ -82,4 +130,13 @@ def tablero(conn: psycopg.Connection, usuario: Usuario, rol_nombre: str) -> Inic
             ra, va = _valor(conn, usuario, metrica, comparacion)
             t.anterior, t.periodo_anterior = va, ra.periodo.descripcion
         tarjetas.append(t)
-    return Inicio(usuario=usuario.nombre, rol=rol_nombre, fecha_corte=corte, tarjetas=tarjetas)
+    # La gráfica del tablero sigue a la primera métrica con periodo mensual.
+    base = next((t for t in tarjetas if t.periodo_anterior), None)
+    tendencia = _tendencia(conn, usuario, base) if base else None
+    return Inicio(
+        usuario=usuario.nombre,
+        rol=rol_nombre,
+        fecha_corte=corte,
+        tarjetas=tarjetas,
+        tendencia=tendencia,
+    )
