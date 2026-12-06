@@ -298,6 +298,9 @@ export function opcionEstilizada(opcion: Dict): Dict {
     };
   });
 
+  // Promedios, porcentajes y días en línea: el eje parte del rango de los datos
+  // (desde cero, un precio de 20 mil que varía 5 % se vería plano).
+  const escala = series.every((s) => s.type === "line") && ["MXN/t", "fraccion", "dias"].includes(unidades[0] ?? "");
   // Con muchas series la leyenda ocupa dos renglones: se le deja espacio.
   const abajo = !leyenda.show ? 8 : series.length > 3 ? 58 : 36;
   return {
@@ -311,7 +314,7 @@ export function opcionEstilizada(opcion: Dict): Dict {
     },
     legend: leyenda,
     xAxis: horizontal ? ejesValor.map((e) => ejeValor(e, true)) : ejeCategoria(categoria),
-    yAxis: horizontal ? ejeCategoria(categoria, true) : ejesValor.map((e) => ejeValor(e)),
+    yAxis: horizontal ? ejeCategoria(categoria, true) : ejesValor.map((e) => ({ ...ejeValor(e), scale: escala })),
     series: estilizadas,
     tooltip: {
       ...caja,
@@ -335,7 +338,14 @@ export default function Grafica({ opcion, alto = "h-64" }: { opcion: Dict; alto?
     if (!ref.current) return;
     const grafica = echarts.init(ref.current, undefined, { renderer: "canvas" });
     grafica.setOption(opcionEstilizada(opcion));
-    const observador = new ResizeObserver(() => grafica.resize());
+    // ResizeObserver avisa en cuanto empieza a observar; un resize() ahí cortaría
+    // la animación de entrada. Solo se redimensiona si el tamaño cambió de verdad.
+    const observador = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect;
+      if (Math.round(width) !== grafica.getWidth() || Math.round(height) !== grafica.getHeight()) {
+        grafica.resize();
+      }
+    });
     observador.observe(ref.current);
     return () => {
       observador.disconnect();
