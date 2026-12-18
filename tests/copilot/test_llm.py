@@ -237,7 +237,8 @@ def test_destino_local_no_manda_parametros_exclusivos_de_anthropic():
     assert "JSON" in p["system"]
     assert textos == []  # la salida estructurada no se transmite como texto
     assert r.uso.costo_usd == 0.0
-    assert "thinking" not in p  # sin_pensamiento no está activo por omisión
+    # config/models.yaml apaga el razonamiento de qwen3 (ver docs/writeups/cloud-vs-local).
+    assert p["thinking"] == {"type": "disabled"}
 
 
 def test_destino_local_recibe_el_esquema_en_el_sistema():
@@ -252,13 +253,13 @@ def test_destino_local_recibe_el_esquema_en_el_sistema():
     assert '"razon"' in sistema and '"required"' in sistema
 
 
-def test_destino_local_sin_pensamiento_manda_thinking_disabled():
+def test_destino_local_sin_bandera_deja_el_razonamiento_al_servidor():
     cfg = cargar_config().model_copy(deep=True)  # la config real está en caché: no mutarla
-    cfg.destinos["local"].sin_pensamiento = True
+    cfg.destinos["local"].sin_pensamiento = False
     local = ClienteFalso(FlujoFalso(["ok"], modelo="qwen3:14b"))
     enr = EnrutadorLLM(perfil="local", config=cfg, clientes={"local": local}, reloj=Reloj())
     _completar(enr, uso="rapido")
-    assert local.peticiones[0]["thinking"] == {"type": "disabled"}
+    assert "thinking" not in local.peticiones[0]
 
 
 def test_hibrido_cae_a_local_si_la_nube_no_responde():
