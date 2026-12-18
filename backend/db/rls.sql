@@ -7,7 +7,8 @@
 --   set_config('app.usuario_id', <id>, true)
 --   set_config('app.vendedor_id', <id o ''>, true)   -- solo si el rol es de alcance P
 --
--- Falla cerrada: sin `app.rol` no se ve ninguna fila de las tablas protegidas.
+-- Falla cerrada: sin `app.rol` (o con un rol desconocido) no se ve ninguna fila
+-- de las tablas protegidas, y un vendedor sin `app.vendedor_id` tampoco.
 -- Se aplica después de schema.sql (lo hace data/generator/seed.py).
 -- =============================================================================
 
@@ -34,12 +35,29 @@ GRANT EXECUTE ON FUNCTION erp.fecha_corte() TO erp_app;
 ALTER VIEW erp.cartera SET (security_invoker = true);
 ALTER VIEW erp.existencias SET (security_invoker = true);
 
--- ¿Hay identidad declarada y, si es vendedor con alcance P, coincide el vendedor?
+-- ¿El rol declarado ve las filas de este vendedor?
+--
+-- La restricción se decide por `app.rol`, no por si `app.vendedor_id` viene
+-- vacío: un rol con alcance P en Ventas (hoy solo `vendedor`) sin vendedor
+-- declarado no ve nada, y un rol que no está en la matriz tampoco. Así, borrar
+-- `app.vendedor_id` (p. ej. con `set_config` desde una consulta) ya no abre la
+-- cartera de todos. Es defensa en profundidad, no una frontera: quien puede
+-- llamar a `set_config` también puede cambiar `app.rol`, por eso el modelo nunca
+-- escribe SQL (lo compila backend/semantic/).
+--
+-- Las listas deben coincidir con backend/policy/roles.yaml (alcance P en
+-- `ventas` contra el resto); tests/semantic/test_executor_db.py lo comprueba.
 CREATE FUNCTION erp.rls_ve_vendedor(vendedor integer) RETURNS boolean
 LANGUAGE sql STABLE AS $$
-    SELECT nullif(current_setting('app.rol', true), '') IS NOT NULL
-       AND (nullif(current_setting('app.vendedor_id', true), '') IS NULL
-            OR vendedor = nullif(current_setting('app.vendedor_id', true), '')::integer)
+    SELECT CASE
+        WHEN current_setting('app.rol', true) = 'vendedor' THEN
+            coalesce(vendedor = nullif(current_setting('app.vendedor_id', true), '')::integer,
+                     false)
+        WHEN current_setting('app.rol', true) IN (
+            'ceo', 'cfo', 'coo', 'gerente_comercial', 'jefe_almacen',
+            'analista_finanzas', 'jefe_produccion', 'comprador') THEN true
+        ELSE false
+    END
 $$;
 GRANT EXECUTE ON FUNCTION erp.rls_ve_vendedor(integer) TO erp_app;
 

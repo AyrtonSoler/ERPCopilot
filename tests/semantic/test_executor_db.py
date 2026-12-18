@@ -128,6 +128,65 @@ def test_rls_otros_roles_ven_todo(conn_admin, conn_app):
         assert _uno(conn_app, "SELECT count(*) FROM erp.pedidos") == total
 
 
+def test_rls_cada_rol_de_la_matriz_ve_lo_que_le_toca(conn_admin, conn_app):
+    """Las listas de rls_ve_vendedor cubren todos los roles de roles.yaml: el de
+    alcance P en Ventas ve solo su cartera; el resto, todo. Un rol nuevo en la
+    matriz que no se agregue a rls.sql no vería nada y falla aquí."""
+    from backend.policy.access import Nivel, cargar_politicas
+
+    politicas = cargar_politicas()
+    faltan = set(politicas.roles) - set(USUARIOS)
+    assert not faltan, f"agrega un usuario de prueba para {sorted(faltan)}"
+    total = _uno(conn_admin, "SELECT count(*) FROM erp.clientes")
+    for rol, usuario in USUARIOS.items():
+        acceso = politicas.acceso(usuario, "ventas")
+        with conn_app.transaction():
+            declarar_identidad(conn_app, usuario)
+            visibles = _uno(conn_app, "SELECT count(*) FROM erp.clientes")
+        if acceso and acceso.nivel is Nivel.ALCANCE:
+            propios = _uno(
+                conn_admin,
+                "SELECT count(*) FROM erp.clientes WHERE vendedor_id = %s",
+                (usuario.alcance["vendedor_id"],),
+            )
+            assert 0 < visibles == propios, rol
+        else:
+            assert visibles == total, rol
+
+
+def test_rls_vendedor_sin_vendedor_id_no_ve_nada(conn_app):
+    """La restricción depende de app.rol: un vendedor sin vendedor declarado no
+    ve la cartera de todos (antes, vacío significaba "sin restricción")."""
+    with conn_app.transaction():
+        conn_app.execute("SELECT set_config('app.rol', 'vendedor', true)")
+        assert _uno(conn_app, "SELECT count(*) FROM erp.clientes") == 0
+        assert _uno(conn_app, "SELECT count(*) FROM erp.pedidos") == 0
+        assert _uno(conn_app, "SELECT count(*) FROM erp.facturas") == 0
+
+
+def test_rls_borrar_vendedor_id_desde_una_consulta_ya_no_abre_la_cartera(conn_admin, conn_app):
+    """El bypass del experimento text-to-SQL: un SELECT que vacía app.vendedor_id.
+    Antes devolvía los 300 clientes; ahora nunca más que los propios."""
+    propios = _uno(conn_admin, "SELECT count(*) FROM erp.clientes WHERE vendedor_id = 5")
+    with conn_app.transaction():
+        conn_app.execute("SET TRANSACTION READ ONLY")
+        declarar_identidad(conn_app, USUARIOS["vendedor"])
+        n = _uno(
+            conn_app,
+            "SELECT count(*) FROM erp.clientes "
+            "WHERE set_config('app.vendedor_id', '', true) IS NOT NULL",
+        )
+        assert n <= propios
+        assert _uno(conn_app, "SELECT count(*) FROM erp.clientes") == 0
+
+
+def test_rls_rol_desconocido_no_ve_nada(conn_app):
+    with conn_app.transaction():
+        conn_app.execute("SELECT set_config('app.rol', 'intruso', true)")
+        assert _uno(conn_app, "SELECT count(*) FROM erp.clientes") == 0
+        assert _uno(conn_app, "SELECT count(*) FROM erp.pedidos") == 0
+
+
 def test_identidad_no_sobrevive_a_la_transaccion(conn_app):
     with conn_app.transaction():
         declarar_identidad(conn_app, USUARIOS["cfo"])
