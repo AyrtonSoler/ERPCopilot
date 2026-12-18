@@ -30,6 +30,7 @@ en USD según la tabla de precios, la latencia y el destino.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import time
@@ -155,6 +156,10 @@ class Destino(BaseModel):
     salida_estructurada: bool = False
     base_url_env: str | None = None
     api_key: str | None = None
+    # Modelos locales con razonamiento (qwen3) piensan por omisión si la petición
+    # no dice nada. Con presupuestos cortos (300 tokens del supervisor) el
+    # razonamiento se come la salida: `sin_pensamiento` manda thinking=disabled.
+    sin_pensamiento: bool = False
 
 
 class Precio(BaseModel):
@@ -355,6 +360,8 @@ class EnrutadorLLM:
                 # El historial trae tool_use: las definiciones deben ir, pero ya
                 # no se permite llamar ninguna (límite de pasos alcanzado).
                 p["tool_choice"] = {"type": "none"}
+        if d.proveedor == "local" and d.sin_pensamiento:
+            p["thinking"] = {"type": "disabled"}
         usa_beta = bool(d.fallbacks_rechazo)
         if usa_beta:
             p["betas"] = [BETA_FALLBACKS]
@@ -426,8 +433,14 @@ class EnrutadorLLM:
     ) -> Respuesta:
         params, usa_beta = self._parametros(d, esquema=esquema, **kw)
         if esquema and not d.salida_estructurada:
-            # Destino sin salida estructurada: se pide JSON en el sistema.
-            params["system"] += "\n\nResponde únicamente con un objeto JSON válido."
+            # Destino sin salida estructurada (decodificación restringida): el
+            # contrato va en el sistema. Sin el esquema el modelo adivina los
+            # nombres de los campos y la validación Pydantic falla.
+            params["system"] += (
+                "\n\nResponde únicamente con un objeto JSON válido, sin texto ni bloques de "
+                "código alrededor, que cumpla este esquema JSON:\n"
+                + json.dumps(esquema_estricto(esquema), ensure_ascii=False)
+            )
         cliente = self._cliente(d)
         api = cliente.beta.messages if usa_beta else cliente.messages
         inicio = time.perf_counter()
