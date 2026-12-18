@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 FILAS = [
-    ("Tabla correcta (50 analíticas)", "analiticas.tabla_correcta", "pct"),
+    ("Tabla correcta, justa (50 analíticas)", "analiticas.tabla_correcta_justa", "pct"),
+    ("Tabla correcta, estricta", "analiticas.tabla_correcta", "pct"),
     ("Cifras correctas en la respuesta", "analiticas.respuesta_correcta", "pct"),
     ("Consulta válida al primer intento", "analiticas.consulta_valida_1er_intento", "pct"),
     ("Consulta válida en algún intento", "analiticas.consulta_valida", "pct"),
@@ -71,22 +72,32 @@ def markdown(r: dict[str, Any]) -> str:
         if all(c == "—" for c in celdas):
             continue
         lineas.append(f"| {etiqueta} | " + " | ".join(celdas) + " |")
-    comp = r.get("comparacion", {}).get("tabla_correcta_A_menos_B")
-    if comp:
-        lineas += [
-            "",
-            f"Diferencia pareada en tabla correcta (A − B, {comp['casos']} casos, promedio de "
-            f"repeticiones por caso): **{100 * comp['diferencia']:+.1f} pp**, IC 95 % bootstrap "
-            f"[{100 * comp['ic95_bajo']:+.1f}, {100 * comp['ic95_alto']:+.1f}] pp.",
-        ]
+    for clave, nombre in (
+        ("tabla_correcta_justa_A_menos_B", "tabla correcta (justa)"),
+        ("tabla_correcta_A_menos_B", "tabla correcta (estricta)"),
+    ):
+        comp = r.get("comparacion", {}).get(clave)
+        if comp:
+            lineas += [
+                "",
+                f"Diferencia pareada en {nombre} (A − B, {comp['casos']} casos, promedio de "
+                f"repeticiones por caso): **{100 * comp['diferencia']:+.1f} pp**, IC 95 % "
+                f"bootstrap [{100 * comp['ic95_bajo']:+.1f}, {100 * comp['ic95_alto']:+.1f}] pp.",
+            ]
+    lineas += [
+        "",
+        "*Justa*: un cero esperado es opcional (grupos vacíos del SQL de referencia) y se "
+        "acepta el valor que la propia consulta redondeó. *Estricta*: la métrica de "
+        "`eval/run_eval.py` (tolerancia relativa 1e-4 sobre todos los valores esperados).",
+    ]
 
-    lineas += ["", "## Analíticas por caso (aciertos de tabla / repeticiones)", ""]
+    lineas += ["", "## Analíticas por caso (aciertos de tabla, justa / repeticiones)", ""]
     lineas += ["| Caso | Usuario | Pregunta | " + " | ".join(brazos) + " |",
                "|---|---|---|" + "---:|" * len(brazos)]  # fmt: skip
     for i, d in sorted(r["por_caso"].items()):
         if d["conjunto"] != "analiticas":
             continue
-        celdas = [f"{d[b]['ok']}/{d[b]['n']}" if b in d else "—" for b in brazos]
+        celdas = [f"{d[b]['ok_justa']}/{d[b]['n']}" if b in d else "—" for b in brazos]
         if len({c for c in celdas}) == 1 and celdas[0].split("/")[0] == celdas[0].split("/")[1]:
             continue  # todos los brazos aciertan siempre: no aporta al análisis
         lineas.append(f"| {i} | {d['usuario']} | {d['pregunta']} | " + " | ".join(celdas) + " |")

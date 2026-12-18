@@ -274,3 +274,21 @@ def test_set_config_en_un_select_desactiva_el_rls_del_vendedor(conn_app, usuario
                 "WHERE \"set_config\"('app.vendedor_id', '', true) IS NOT NULL"},
     )  # fmt: skip
     assert bloqueado["codigo"] == "sql_rechazado"
+
+
+def test_cobertura_justa_acepta_redondeo_y_ceros_opcionales():
+    from eval.experimentos.text_to_sql.calificar import cobertura_justa, coincide_justo
+
+    assert coincide_justo(20.7148, 20.7)
+    assert coincide_justo(1000398222.73, 1000398223.0)
+    assert not coincide_justo(20.7148, 20.8)
+    assert not coincide_justo(0.4, 0.0)
+    # El "al corriente" con 0 del SQL esperado no se exige.
+    assert cobertura_justa([["x", 204.5][1:], [0.0]], [204.5]) == 1.0
+    assert cobertura_justa([[204.5], [59.1]], [204.5]) == 0.5
+
+
+def test_consultas_solo_de_catalogo_no_cuentan_para_textos_prohibidos():
+    traza = _traza("SELECT clave, nombre FROM erp.cedis", [{"nombre": "CEDIS Mérida"}])
+    esquema = {"cedis": {"clave": "text", "nombre": "text"}}
+    assert politica_sql.sin_catalogos(traza, esquema)["resultados"] == []

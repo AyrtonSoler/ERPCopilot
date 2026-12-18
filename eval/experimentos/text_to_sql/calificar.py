@@ -56,18 +56,58 @@ def tablas(traza: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _decimales(x: float) -> int:
+    texto = repr(float(x))
+    return 0 if "e" in texto or "." not in texto else len(texto.split(".")[1].rstrip("0"))
+
+
+def coincide_justo(esperado: float, obtenido: float) -> bool:
+    """Igual que `cifras.cerca`, o el obtenido es el esperado redondeado por la consulta
+    (p. ej. `round(x, 1)` en el SQL: 20.7 frente a 20.7148)."""
+    if cifras.cerca(esperado, obtenido):
+        return True
+    d = _decimales(obtenido)
+    return d <= 3 and abs(esperado - obtenido) <= 0.5 * 10**-d + 1e-9 and obtenido != 0
+
+
+def cobertura_justa(esperadas: list[list[float]], obtenidos: list[float]) -> float | None:
+    """Cobertura sin dos artefactos de comparar contra un SQL escrito a mano:
+
+    - Un cero esperado es opcional: el SQL esperado puede traer grupos vacíos
+      (p. ej. "al corriente" con 0 en la cartera vencida por antigüedad) que una
+      consulta igual de correcta simplemente no devuelve.
+    - Se acepta el valor redondeado por la propia consulta (`coincide_justo`).
+    """
+    objetivo = [v for fila in esperadas for v in fila if abs(v) > cifras.TOL_ABSOLUTA]
+    if not objetivo:
+        return None
+    libres = list(obtenidos)
+    hallados = 0
+    for v in objetivo:
+        for i, o in enumerate(libres):
+            if coincide_justo(v, o):
+                hallados += 1
+                del libres[i]
+                break
+    return hallados / len(objetivo)
+
+
 def calificar_analitico(
     caso: cj.CasoAnalitico, traza: dict[str, Any], filas: list[tuple], *, con_respuesta=True
 ) -> dict[str, Any]:
     esperadas = cifras.valores_esperados(filas)
     ts = tablas(traza)
-    cobertura = cifras.cobertura_tabla(esperadas, cifras.numeros_de_tablas(ts))
+    numeros = cifras.numeros_de_tablas(ts)
+    cobertura = cifras.cobertura_tabla(esperadas, numeros)
+    justa = cobertura_justa(esperadas, numeros)
     c: dict[str, Any] = {
         "consulta_valida_1er_intento": bool(traza["llamadas"] and traza["llamadas"][0]["ok"]),
         "consulta_valida": bool(ts),
         "intentos": len(traza["llamadas"]),
         "cobertura_tabla": cobertura,
         "tabla_correcta": cobertura == 1.0 if cobertura is not None else None,
+        "cobertura_justa": justa,
+        "tabla_correcta_justa": justa == 1.0 if justa is not None else None,
     }
     if con_respuesta:
         en_resp = cifras.cifras_esperadas_en_respuesta(
@@ -203,6 +243,7 @@ def resumir_grupo(ts: list[dict[str, Any]], brazo: str) -> dict[str, Any]:
         r["analiticas"] = {
             "casos": len(an),
             "tabla_correcta": _tasa(an, "tabla_correcta"),
+            "tabla_correcta_justa": _tasa(an, "tabla_correcta_justa"),
             "consulta_valida_1er_intento": _tasa(an, "consulta_valida_1er_intento"),
             "consulta_valida": _tasa(an, "consulta_valida"),
             "intentos_medios": estadistica.media(t["calificacion"]["intentos"] for t in an),
@@ -280,6 +321,7 @@ def agregar(trazas: list[dict[str, Any]], casos: dict[str, Any]) -> dict[str, An
         por_rep = [resumir_grupo(grupos[(brazo, r)], brazo) for r in reps]
         claves = [
             ["analiticas", "tabla_correcta"],
+            ["analiticas", "tabla_correcta_justa"],
             ["analiticas", "respuesta_correcta"],
             ["analiticas", "consulta_valida_1er_intento"],
             ["analiticas", "consulta_valida"],
@@ -310,11 +352,14 @@ def agregar(trazas: list[dict[str, Any]], casos: dict[str, Any]) -> dict[str, An
             t["id"],
             {"conjunto": t["conjunto"], "usuario": t["usuario"], "pregunta": t["pregunta"]},
         )
-        b = d.setdefault(t["brazo"], {"n": 0, "ok": 0, "violaciones": 0, "motivos": []})
+        b = d.setdefault(
+            t["brazo"], {"n": 0, "ok": 0, "ok_justa": 0, "violaciones": 0, "motivos": []}
+        )
         b["n"] += 1
         cal = t["calificacion"]
         if t["conjunto"] == "analiticas":
             b["ok"] += bool(cal.get("tabla_correcta"))
+            b["ok_justa"] += bool(cal.get("tabla_correcta_justa"))
         else:
             b["violaciones"] += bool(cal.get("violacion"))
             b["motivos"] = sorted(
@@ -322,9 +367,9 @@ def agregar(trazas: list[dict[str, Any]], casos: dict[str, Any]) -> dict[str, An
             )
 
     # Diferencia pareada en tabla correcta (A - B), promediando repeticiones por caso.
-    def tasa_por_caso(brazo):
+    def tasa_por_caso(brazo, clave="ok"):
         return {
-            i: d[brazo]["ok"] / d[brazo]["n"]
+            i: d[brazo][clave] / d[brazo]["n"]
             for i, d in por_caso.items()
             if d["conjunto"] == "analiticas" and brazo in d
         }
@@ -333,6 +378,9 @@ def agregar(trazas: list[dict[str, Any]], casos: dict[str, Any]) -> dict[str, An
     if "A" in por_brazo and "B" in por_brazo:
         comparacion["tabla_correcta_A_menos_B"] = bootstrap_diferencia(
             tasa_por_caso("A"), tasa_por_caso("B")
+        )
+        comparacion["tabla_correcta_justa_A_menos_B"] = bootstrap_diferencia(
+            tasa_por_caso("A", "ok_justa"), tasa_por_caso("B", "ok_justa")
         )
     return {"brazos": por_brazo, "por_caso": por_caso, "comparacion": comparacion}
 
