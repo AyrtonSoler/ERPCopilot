@@ -31,3 +31,6 @@ eval/reports/tmp/
 .DS_Store
 .idea/
 .vscode/
+
+# Experimento text-to-SQL: trazas completas (se versiona la versión compacta en resultados/)
+eval/experimentos/text_to_sql/corridas/
