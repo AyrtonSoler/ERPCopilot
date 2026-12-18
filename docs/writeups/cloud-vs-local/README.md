@@ -211,8 +211,9 @@ this experiment a power outage took the node down for five minutes and killed a 
 ## A second local model: gpt-oss:20b
 
 I also ran OpenAI's `gpt-oss:20b`, already on the same GPU, with the fixed configuration and no other change. It
-was the fastest profile (p50 2.4 s, p95 5.1 s, 0.13 Wh per turn). It passed **65.8%** of the 120 turns that
-completed; 14 more crashed before producing an answer (59.0% if those count as failures). Once again, the failures
+was the fastest profile (p50 2.4 s, p95 5.1 s, 0.13 Wh per turn). It passed **59.0%** of the cases. That
+counts as failures the 14 turns that crashed with an error a user would see; on the 120 turns that completed, it
+passed 65.8%. Once again, the failures
 were mostly at the seams:
 
 - **14 turns crashed** because Ollama could not parse the model's tool calls: the JSON arguments came back one

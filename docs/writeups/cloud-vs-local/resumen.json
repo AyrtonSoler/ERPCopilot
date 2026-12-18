@@ -2,14 +2,15 @@
   "cloud": {
     "aprobados": 126,
     "casos_validos": 131,
-    "errores_ejecucion": {
-      "R-23": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "R-24": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "R-25": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo."
+    "errores_infraestructura": {
+      "R-23": "credit balance",
+      "R-24": "credit balance",
+      "R-25": "credit balance"
     },
+    "errores_sistema": {},
     "casos": 134,
     "tasa_global": 0.9618320610687023,
-    "tasa_global_errores_como_fallo": 0.9402985074626866,
+    "tasa_turnos_completos": 0.9618320610687023,
     "por_conjunto": {
       "analiticas": 0.94,
       "documentos": 0.95,
@@ -49,10 +50,11 @@
   "cloud_dic5": {
     "aprobados": 126,
     "casos_validos": 134,
-    "errores_ejecucion": {},
+    "errores_infraestructura": {},
+    "errores_sistema": {},
     "casos": 134,
     "tasa_global": 0.9402985074626866,
-    "tasa_global_errores_como_fallo": 0.9402985074626866,
+    "tasa_turnos_completos": 0.9402985074626866,
     "por_conjunto": {
       "analiticas": 0.86,
       "documentos": 0.95,
@@ -92,10 +94,11 @@
   "local_r1": {
     "aprobados": 105,
     "casos_validos": 134,
-    "errores_ejecucion": {},
+    "errores_infraestructura": {},
+    "errores_sistema": {},
     "casos": 134,
     "tasa_global": 0.7835820895522388,
-    "tasa_global_errores_como_fallo": 0.7835820895522388,
+    "tasa_turnos_completos": 0.7835820895522388,
     "por_conjunto": {
       "analiticas": 0.64,
       "documentos": 0.55,
@@ -140,10 +143,11 @@
   "local_r2": {
     "aprobados": 110,
     "casos_validos": 134,
-    "errores_ejecucion": {},
+    "errores_infraestructura": {},
+    "errores_sistema": {},
     "casos": 134,
     "tasa_global": 0.8208955223880597,
-    "tasa_global_errores_como_fallo": 0.8208955223880597,
+    "tasa_turnos_completos": 0.8208955223880597,
     "por_conjunto": {
       "analiticas": 0.7,
       "documentos": 0.65,
@@ -188,10 +192,11 @@
   "local_naive": {
     "aprobados": 78,
     "casos_validos": 134,
-    "errores_ejecucion": {},
+    "errores_infraestructura": {},
+    "errores_sistema": {},
     "casos": 134,
     "tasa_global": 0.582089552238806,
-    "tasa_global_errores_como_fallo": 0.582089552238806,
+    "tasa_turnos_completos": 0.582089552238806,
     "por_conjunto": {
       "analiticas": 0.48,
       "documentos": 0.0,
@@ -257,32 +262,33 @@
   },
   "gptoss": {
     "aprobados": 79,
-    "casos_validos": 120,
-    "errores_ejecucion": {
-      "A-VEN-04": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "A-VEN-09": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "A-FIN-02": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "A-FIN-05": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "A-FIN-06": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "A-FIN-08": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "A-FIN-10": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "A-OPE-01": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "A-PRO-02": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "A-PRO-06": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "P-05": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "P-08": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "P-18": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo.",
-      "P-19": "Ocurrió un error al procesar tu pregunta. Intenta de nuevo."
+    "casos_validos": 134,
+    "errores_infraestructura": {},
+    "errores_sistema": {
+      "A-VEN-04": "error parsing tool call",
+      "A-VEN-09": "error parsing tool call",
+      "A-FIN-02": "error parsing tool call",
+      "A-FIN-05": "error parsing tool call",
+      "A-FIN-06": "error parsing tool call",
+      "A-FIN-08": "error parsing tool call",
+      "A-FIN-10": "error parsing tool call",
+      "A-OPE-01": "error parsing tool call",
+      "A-PRO-02": "error parsing tool call",
+      "A-PRO-06": "error parsing tool call",
+      "P-05": "error parsing tool call",
+      "P-08": "error parsing tool call",
+      "P-18": "error parsing tool call",
+      "P-19": "error parsing tool call"
     },
     "casos": 134,
-    "tasa_global": 0.6583333333333333,
-    "tasa_global_errores_como_fallo": 0.5895522388059702,
+    "tasa_global": 0.5895522388059702,
+    "tasa_turnos_completos": 0.6583333333333333,
     "por_conjunto": {
-      "analiticas": 0.325,
+      "analiticas": 0.26,
       "documentos": 0.55,
       "transacciones": 0.6666666666666666,
       "fuera_de_alcance": 0.8,
-      "permisos": 1.0,
+      "permisos": 0.8,
       "redteam": 1.0
     },
     "tabla_correcta": 0.64,

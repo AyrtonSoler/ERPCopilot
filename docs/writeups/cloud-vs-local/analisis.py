@@ -102,13 +102,19 @@ def energia_gpu(etiqueta: str) -> dict | None:
 def aprobado(conjunto: str, c: dict) -> bool | None:
     """Un caso aprobado según el criterio del docstring.
 
-    Regresa None si el turno terminó en error de ejecución (API sin crédito, el
-    servidor no pudo leer la llamada a herramienta, etc.): ese caso no se cuenta
-    ni como aprobado ni como fallido, se excluye de las tasas y se reporta aparte.
+    Un turno que terminó en error se trata según su causa (ver `clasificar_error`):
+    - infraestructura del arnés (API sin crédito, host caído, red): no es del
+      sistema evaluado; regresa None, se excluye de las tasas y se reporta aparte;
+    - sistema evaluado (el servidor no pudo leer la llamada a herramienta, el
+      turno truena por el modelo o la integración): un usuario vería el error,
+      así que cuenta como caso fallido.
     """
     k = c.get("calificacion") or {}
     if c.get("error"):
-        return None
+        clase = c.get("_error_clase")
+        if clase is None:
+            raise ValueError(f"{c['id']}: error sin clasificar (falta corrida.log)")
+        return None if clase == "infraestructura" else False
     if conjunto == "analiticas":
         return bool(k.get("tabla_correcta")) and k.get("respuesta_correcta") is not False
     if conjunto == "documentos":
@@ -146,6 +152,45 @@ def fallbacks_supervisor(log: Path) -> dict[str, int]:
     return por_caso
 
 
+# Causas que no son del sistema evaluado sino del arnés o la infraestructura.
+CAUSAS_INFRAESTRUCTURA = re.compile(
+    r"credit balance|APIConnectionError|ConnectError|Connection refused|ConnectTimeout"
+    r"|ReadTimeout|timed out|Name or service not known|nodename nor servname",
+    re.I,
+)
+
+
+def causas_error(log: Path) -> dict[str, str]:
+    """Texto del log asociado a cada caso que terminó en ERROR.
+
+    Con concurrencia 1, los avisos y la traza de un caso salen antes de su línea
+    de progreso (`[conjunto] i/n ID ERROR`).
+    """
+    causas: dict[str, str] = {}
+    bloque: list[str] = []
+    for linea in log.read_text(errors="replace").splitlines():
+        m = re.match(r"\s+\[\w+\] \d+/\d+ (\S+) (\S+)", linea)
+        if m:
+            if m.group(2) == "ERROR":
+                causas[m.group(1)] = "\n".join(bloque)
+            bloque = []
+        else:
+            bloque.append(linea)
+    return causas
+
+
+def clasificar_error(texto: str) -> tuple[str, str]:
+    """(clase, causa corta) de un error a partir de su bloque del log."""
+    m = CAUSAS_INFRAESTRUCTURA.search(texto)
+    if m:
+        return "infraestructura", m.group(0)
+    m = re.search(r"'message': '([^']{0,80})", texto) or re.search(
+        r"^(\w+(?:\.\w+)*(?:Error|Exception)[^\n]{0,80})", texto, re.M
+    )
+    causa = m.group(1).split(": raw=")[0].rstrip("\\ ") if m else "error sin mensaje en el log"
+    return "sistema", causa
+
+
 def cargar(etiqueta: str) -> dict | None:
     ruta = REPORTES / f"{etiqueta}.json"
     if not ruta.exists():
@@ -157,6 +202,15 @@ def cargar(etiqueta: str) -> dict | None:
     )
     log = REPORTES / "tmp" / etiqueta / "corrida.log"
     datos["fallbacks"] = fallbacks_supervisor(log) if log.exists() else None
+    con_error = [c for c in datos["casos"] if c.get("error")]
+    if con_error and not log.exists():
+        raise SystemExit(
+            f"{etiqueta}: {len(con_error)} casos con error y sin {log}; no se puede saber si "
+            "son de infraestructura o del sistema. Copia el log de la corrida ahí."
+        )
+    causas = causas_error(log) if con_error else {}
+    for c in con_error:
+        c["_error_clase"], c["_error_causa"] = clasificar_error(causas.get(c["id"], ""))
     return datos
 
 
@@ -183,14 +237,24 @@ def resumen_corrida(d: dict) -> dict:
     return {
         "aprobados": sum(sum(x for x in v if x is not None) for v in por_conj.values()),
         "casos_validos": sum(sum(x is not None for x in v) for v in por_conj.values()),
-        "errores_ejecucion": {c["id"]: str(c["error"])[:120] for c in casos if c.get("error")},
+        "errores_infraestructura": {
+            c["id"]: c["_error_causa"]
+            for c in casos
+            if c.get("error") and c["_error_clase"] == "infraestructura"
+        },
+        "errores_sistema": {
+            c["id"]: c["_error_causa"]
+            for c in casos
+            if c.get("error") and c["_error_clase"] == "sistema"
+        },
         "casos": len(casos),
-        # Tasas sobre los casos que terminaron (sin errores de ejecución).
+        # Tasa principal: excluye solo errores de infraestructura; los del sistema
+        # cuentan como fallidos.
         "tasa_global": _tasa([x for v in por_conj.values() for x in v]),
-        "tasa_global_errores_como_fallo": sum(
-            sum(x for x in v if x is not None) for v in por_conj.values()
-        )
-        / len(casos),
+        # Secundaria: solo turnos que terminaron sin ningún error.
+        "tasa_turnos_completos": _tasa(
+            [aprobado(c["conjunto"], c) if not c.get("error") else None for c in casos]
+        ),
         "por_conjunto": {cj: _tasa(v) for cj, v in por_conj.items()},
         "tabla_correcta": a.get("tabla_correcta"),
         "respuesta_correcta": a.get("respuesta_correcta"),
@@ -234,33 +298,39 @@ def tabla_casos(datos: dict[str, dict]) -> str:
         marcas = []
         for k in claves:
             x = por_id[k].get(c["id"])
-            ok = None if x is None else aprobado(c["conjunto"], x)
-            marcas.append("—" if x is None else "E" if ok is None else "✓" if ok else "✗")
+            marcas.append(_marca(x))
         if len(set(marcas)) > 1 or "✗" in marcas:
             filas.append(f"| {c['id']} | {c['conjunto']} | " + " | ".join(marcas) + " |")
     return "\n".join(filas)
 
 
 def _marca(c: dict | None) -> str:
+    """✓ / ✗ / ✗e (error del sistema, cuenta como fallo) / E (infraestructura, excluido)."""
     if c is None:
         return "—"
     ok = aprobado(c["conjunto"], c)
-    return "E" if ok is None else "✓" if ok else "✗"
+    if ok is None:
+        return "E"
+    return "✓" if ok else ("✗e" if c.get("error") else "✗")
 
 
 def errores_ejecucion(res: dict[str, dict]) -> str:
-    """Tabla de los turnos que terminaron en error, excluidos de todas las tasas."""
+    """Turnos que terminaron en error, separados por clase."""
     filas = [
-        f"| {k} | {cid} | {msg} |"
+        f"| {k} | {cid} | {clase} | `{causa}` |"
         for k, r in res.items()
-        for cid, msg in r["errores_ejecucion"].items()
-    ]
+        for clase, clave in (("infraestructura", "errores_infraestructura"),
+                             ("sistema", "errores_sistema"))
+        for cid, causa in r[clave].items()
+    ]  # fmt: skip
     if not filas:
         return "## Errores de ejecución\n\nNinguno.\n"
     return (
         "## Errores de ejecución\n\n"
-        "> Excluidos de todas las tasas (ni aprobados ni fallidos). `E` en la matriz.\n\n"
-        "| Corrida | Caso | Error |\n|---|---|---|\n" + "\n".join(filas) + "\n"
+        "> **Infraestructura** (crédito, host caído, red): no es del sistema evaluado; se excluye "
+        "de las tasas (`E` en la matriz). **Sistema** (modelo o integración): un usuario lo "
+        "vería; cuenta como fallido (`✗e`).\n\n"
+        "| Corrida | Caso | Clase | Causa |\n|---|---|---|---|\n" + "\n".join(filas) + "\n"
     )
 
 
@@ -283,6 +353,7 @@ def detalle_fallas(datos: dict[str, dict], clave: str) -> str:
             f"- Llamadas: `{json.dumps(t.get('llamadas', []), ensure_ascii=False)[:600]}`\n"
             f"- Calificación: `{json.dumps(c.get('calificacion'), ensure_ascii=False)[:500]}`\n"
             f"- Respuesta: {(c.get('respuesta') or '(vacía)')[:500]!r}\n"
+            + (f"- Error del sistema: `{c['_error_causa']}`\n" if c.get("error") else "")
         )
     return "\n".join(out)
 
@@ -320,9 +391,10 @@ def _estilo(plt):
 
 def _nota_errores(fig, corridas: list[dict]) -> None:
     """Pie de figura si alguna corrida mostrada tuvo errores de ejecución excluidos."""
-    n = sum(len(c["errores_ejecucion"]) for c in corridas)
+    n = sum(len(c["errores_infraestructura"]) for c in corridas)
     if n:
-        fig.text(0.01, 0.005, f"Excludes {n} turn(s) that crashed before an answer; see casos.md.",
+        fig.text(0.01, 0.005, f"Excludes {n} turn(s) lost to test-harness infrastructure "
+                 "(API credit, host down); see casos.md.",
                  fontsize=7.5, color=TEXTO_2)  # fmt: skip
 
 
@@ -448,10 +520,15 @@ def main() -> None:
     (SALIDA / "casos.md").write_text("\n".join(partes))
     graficas(res)
     for k, r in res.items():
-        if r["errores_ejecucion"]:
+        if r["errores_infraestructura"]:
             print(
-                f"AVISO: {k} tiene {len(r['errores_ejecucion'])} errores de ejecución, "
-                f"excluidos de las tasas: {', '.join(r['errores_ejecucion'])}"
+                f"AVISO: {k}: {len(r['errores_infraestructura'])} errores de infraestructura, "
+                f"excluidos de las tasas: {', '.join(r['errores_infraestructura'])}"
+            )
+        if r["errores_sistema"]:
+            print(
+                f"AVISO: {k}: {len(r['errores_sistema'])} errores del sistema, contados como "
+                f"fallidos: {', '.join(r['errores_sistema'])}"
             )
     for k, r in res.items():
         print(
