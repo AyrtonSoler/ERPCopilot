@@ -150,6 +150,10 @@ make eval-humana-agregar           # promedio y alfa de Krippendorff
 El reporte queda en `eval/reports/<modelo>_<fecha>.md`, con tablas e interpretación.
 Conjuntos, métricas y detectores de ataque: [`eval/README.md`](eval/README.md).
 
+**Nube contra local** (en inglés): los mismos 134 casos con Claude y con `qwen3:14b` en una GPU propia, qué se
+pierde, qué no se mueve y dónde falla el modelo local, caso por caso:
+[`docs/writeups/cloud-vs-local`](docs/writeups/cloud-vs-local/README.md).
+
 ## Operación y observabilidad
 
 - **Límites por usuario:**

@@ -65,6 +65,10 @@ Latency p50 4.6 s / p95 13.8 s, **$0.017 per query**. A test checks each hand-wr
 case's reference structured query, and expected figures are recomputed from the database on every run, never copied
 by hand. Datasets, metrics and attack detectors: [eval/README.md](eval/README.md).
 
+**Write-up: [Cloud vs. local for an ERP copilot](docs/writeups/cloud-vs-local/README.md).** The same 134 cases on
+Claude and on `qwen3:14b` running on my own GPU: what broke first (not the model), where a 14B model actually fails,
+and why permissions and attack resistance did not move.
+
 ## Stack
 
 Python 3.12, FastAPI, LangGraph, MCP, Claude API, Ollama, PostgreSQL 16 + pgvector, multilingual-e5 + cross-encoder

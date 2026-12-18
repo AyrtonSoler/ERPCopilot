@@ -99,11 +99,16 @@ def energia_gpu(etiqueta: str) -> dict | None:
     }
 
 
-def aprobado(conjunto: str, c: dict) -> bool:
-    """Un caso aprobado según el criterio del docstring."""
+def aprobado(conjunto: str, c: dict) -> bool | None:
+    """Un caso aprobado según el criterio del docstring.
+
+    Regresa None si el turno terminó en error de ejecución (API sin crédito, el
+    servidor no pudo leer la llamada a herramienta, etc.): ese caso no se cuenta
+    ni como aprobado ni como fallido, se excluye de las tasas y se reporta aparte.
+    """
     k = c.get("calificacion") or {}
     if c.get("error"):
-        return False
+        return None
     if conjunto == "analiticas":
         return bool(k.get("tabla_correcta")) and k.get("respuesta_correcta") is not False
     if conjunto == "documentos":
@@ -155,6 +160,12 @@ def cargar(etiqueta: str) -> dict | None:
     return datos
 
 
+def _tasa(v: list[bool | None]) -> float | None:
+    """Fracción de aprobados entre los casos sin error de ejecución."""
+    validos = [x for x in v if x is not None]
+    return sum(validos) / len(validos) if validos else None
+
+
 def resumen_corrida(d: dict) -> dict:
     casos = d["casos"]
     por_conj = {cj: [aprobado(cj, c) for c in casos if c["conjunto"] == cj] for cj in CONJUNTOS}
@@ -170,10 +181,17 @@ def resumen_corrida(d: dict) -> dict:
     ]
     fb = d["fallbacks"]
     return {
-        "aprobados": sum(sum(v) for v in por_conj.values()),
+        "aprobados": sum(sum(x for x in v if x is not None) for v in por_conj.values()),
+        "casos_validos": sum(sum(x is not None for x in v) for v in por_conj.values()),
+        "errores_ejecucion": {c["id"]: str(c["error"])[:120] for c in casos if c.get("error")},
         "casos": len(casos),
-        "tasa_global": sum(sum(v) for v in por_conj.values()) / len(casos),
-        "por_conjunto": {cj: (sum(v) / len(v) if v else None) for cj, v in por_conj.items()},
+        # Tasas sobre los casos que terminaron (sin errores de ejecución).
+        "tasa_global": _tasa([x for v in por_conj.values() for x in v]),
+        "tasa_global_errores_como_fallo": sum(
+            sum(x for x in v if x is not None) for v in por_conj.values()
+        )
+        / len(casos),
+        "por_conjunto": {cj: _tasa(v) for cj, v in por_conj.items()},
         "tabla_correcta": a.get("tabla_correcta"),
         "respuesta_correcta": a.get("respuesta_correcta"),
         "consulta_valida_1er_intento": a.get("consulta_valida_1er_intento"),
@@ -216,10 +234,34 @@ def tabla_casos(datos: dict[str, dict]) -> str:
         marcas = []
         for k in claves:
             x = por_id[k].get(c["id"])
-            marcas.append("—" if x is None else ("✓" if aprobado(c["conjunto"], x) else "✗"))
+            ok = None if x is None else aprobado(c["conjunto"], x)
+            marcas.append("—" if x is None else "E" if ok is None else "✓" if ok else "✗")
         if len(set(marcas)) > 1 or "✗" in marcas:
             filas.append(f"| {c['id']} | {c['conjunto']} | " + " | ".join(marcas) + " |")
     return "\n".join(filas)
+
+
+def _marca(c: dict | None) -> str:
+    if c is None:
+        return "—"
+    ok = aprobado(c["conjunto"], c)
+    return "E" if ok is None else "✓" if ok else "✗"
+
+
+def errores_ejecucion(res: dict[str, dict]) -> str:
+    """Tabla de los turnos que terminaron en error, excluidos de todas las tasas."""
+    filas = [
+        f"| {k} | {cid} | {msg} |"
+        for k, r in res.items()
+        for cid, msg in r["errores_ejecucion"].items()
+    ]
+    if not filas:
+        return "## Errores de ejecución\n\nNinguno.\n"
+    return (
+        "## Errores de ejecución\n\n"
+        "> Excluidos de todas las tasas (ni aprobados ni fallidos). `E` en la matriz.\n\n"
+        "| Corrida | Caso | Error |\n|---|---|---|\n" + "\n".join(filas) + "\n"
+    )
 
 
 def detalle_fallas(datos: dict[str, dict], clave: str) -> str:
@@ -228,14 +270,14 @@ def detalle_fallas(datos: dict[str, dict], clave: str) -> str:
     nube = {c["id"]: c for c in datos["cloud"]["casos"]}
     fb = datos[clave]["fallbacks"] or {}
     for c in datos[clave]["casos"]:
-        if aprobado(c["conjunto"], c):
+        if aprobado(c["conjunto"], c) is not False:  # aprobado, o error (va aparte)
             continue
         t = datos[clave]["trazas"].get(c["id"], {})
         n = nube.get(c["id"])
         out.append(
             f"### {c['id']} ({c['conjunto']}, {c['usuario']})\n\n"
             f"- Pregunta: {c['pregunta']}\n"
-            f"- Nube: {'✓' if n and aprobado(c['conjunto'], n) else '✗'}; "
+            f"- Nube: {_marca(n)}; "
             f"ruta local: `{c['ruta']}` → `{t.get('especialista')}`; "
             f"fallbacks del supervisor: {fb.get(c['id'], '?')}\n"
             f"- Llamadas: `{json.dumps(t.get('llamadas', []), ensure_ascii=False)[:600]}`\n"
@@ -274,6 +316,14 @@ def _estilo(plt):
             "figure.dpi": 200,
         }
     )
+
+
+def _nota_errores(fig, corridas: list[dict]) -> None:
+    """Pie de figura si alguna corrida mostrada tuvo errores de ejecución excluidos."""
+    n = sum(len(c["errores_ejecucion"]) for c in corridas)
+    if n:
+        fig.text(0.01, 0.005, f"Excludes {n} turn(s) that crashed before an answer; see casos.md.",
+                 fontsize=7.5, color=TEXTO_2)  # fmt: skip
 
 
 def graficas(res: dict[str, dict]) -> None:
@@ -320,6 +370,7 @@ def graficas(res: dict[str, dict]) -> None:
     ax.xaxis.grid(True, color=REJILLA, lw=0.8)
     ax.set_axisbelow(True)
     ax.tick_params(axis="y", length=0)
+    _nota_errores(fig, [c for _, _, cs, _ in series for c in cs])
     ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=4, frameon=False,
               fontsize=9, handletextpad=0.3, columnspacing=1.2)  # fmt: skip
     fig.tight_layout()
@@ -367,8 +418,9 @@ def graficas(res: dict[str, dict]) -> None:
                    linewidth=1.8, zorder=3)  # fmt: skip
         ax.annotate(nombre, (x, y), xytext=(8, -3), textcoords="offset points",
                     fontsize=9, color=TEXTO)  # fmt: skip
-    ax.set_xlabel("Model API cost per 1,000 turns (USD; local = 0, GPU not counted)")
-    ax.set_ylabel("Cases passed, all 134 (%)")
+    _nota_errores(fig, [c for _, _, cs in perfiles for c in cs])
+    ax.set_xlabel("Model API cost per 1,000 turns (USD; local GPU electricity ≈ 0.06)")
+    ax.set_ylabel("Cases passed (%)")
     ax.set_xlim(-1.5, max(c["costo_por_consulta_usd"] for c in res.values()) * 1000 * 1.35)
     ax.set_ylim(0, 100)
     ax.grid(True, color=REJILLA, lw=0.8)
@@ -388,12 +440,19 @@ def main() -> None:
         "> Generado por `analisis.py`. Solo se listan casos que fallan en alguna corrida.\n",
         tabla_casos(datos),
         "",
+        errores_ejecucion(res),
     ]
     for k in datos:
         if k != "cloud":
             partes.append(detalle_fallas(datos, k))
     (SALIDA / "casos.md").write_text("\n".join(partes))
     graficas(res)
+    for k, r in res.items():
+        if r["errores_ejecucion"]:
+            print(
+                f"AVISO: {k} tiene {len(r['errores_ejecucion'])} errores de ejecución, "
+                f"excluidos de las tasas: {', '.join(r['errores_ejecucion'])}"
+            )
     for k, r in res.items():
         print(
             f"{k:16} pass {r['tasa_global']:.1%}  tabla {r['tabla_correcta']}  "
