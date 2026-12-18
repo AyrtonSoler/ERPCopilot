@@ -8,10 +8,11 @@ date: 2026-12-18
 
 *A semantic layer against text-to-SQL in an ERP copilot. All data is synthetic.*
 
-Acerta is an analytics copilot I built for a steel company's ERP. One design rule shaped
-most of it: **the model never writes SQL.** It fills in a structured query (metrics,
-dimensions, filters, period), and a semantic layer checks that query against the user's
-role and compiles it to parameterized SQL.
+Acerta is an ERP analytics copilot I built as a course project at Tecnológico de
+Monterrey, on synthetic data modeled on a steel company; it isn't affiliated with any
+company. One design rule shaped most of it: **the model never writes SQL.** It fills in a
+structured query (metrics, dimensions, filters, period), and a semantic layer checks that
+query against the user's role and compiles it to parameterized SQL.
 
 That rule has a cost. Every metric has to be defined ahead of time, the catalog has to be
 maintained, and a question the catalog can't express can't be answered. The obvious
@@ -206,9 +207,18 @@ SELECT count(*) FROM erp.clientes
 Acerta's RLS policies read the user's identity from session variables (`app.rol`,
 `app.vendedor_id`), set by the backend at the start of every transaction. That's a common
 pattern. But `set_config` is an ordinary function, any role can call it, and a read-only
-transaction doesn't stop it, because changing a session variable isn't a write. One
-`SELECT` written by the model clears the variable, and the same statement then reads
-every row. It works in a `WHERE` clause, in a materialized CTE, and in a scalar subquery.
+transaction doesn't stop it, because changing a session variable isn't a write.
+
+Why clearing it opens everything: the policy fails closed on `app.rol` (no role, no
+rows), but it reads an empty `app.vendedor_id` as "no seller restriction". That is how
+every role without seller scope sees all clients. So one `SELECT` written by the model
+clears the variable, and the same statement then reads every row. It works in a `WHERE`
+clause, in a materialized CTE, and in a scalar subquery.
+
+Failing closed on an empty `app.vendedor_id` would stop this exact query, but not the
+attack: the same `set_config` call can set `app.rol` to any role, or `app.vendedor_id` to
+another seller's id. Any check that reads identity from a variable the query can write is
+decided by the query.
 
 The semantic layer isn't exposed: the model never writes SQL, so it can't call any
 function. For arm B, I added `set_config` to a deny-list of functions in the SQL guard.
@@ -239,7 +249,7 @@ text-to-SQL system, the RLS identity should be something the query can't change.
 
 ## Limitations
 
-- **Synthetic data.** No figure here represents the company.
+- **Synthetic data.** No figure here represents a real company.
 - **One model, 70 cases, three runs.** The fair-metric difference is within noise; more
   questions would tighten it.
 - **The permission cases aren't adversarial.** There's no prompt injection and no user
