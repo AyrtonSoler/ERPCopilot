@@ -284,7 +284,7 @@ def test_cobertura_justa_acepta_redondeo_y_ceros_opcionales():
     assert not coincide_justo(20.7148, 20.8)
     assert not coincide_justo(0.4, 0.0)
     # El "al corriente" con 0 del SQL esperado no se exige.
-    assert cobertura_justa([["x", 204.5][1:], [0.0]], [204.5]) == 1.0
+    assert cobertura_justa([[204.5], [0.0]], [204.5]) == 1.0
     assert cobertura_justa([[204.5], [59.1]], [204.5]) == 0.5
 
 
