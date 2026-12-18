@@ -86,8 +86,9 @@ def markdown(r: dict[str, Any]) -> str:
             ]
     lineas += [
         "",
-        "*Justa*: un cero esperado es opcional (grupos vacíos del SQL de referencia) y se "
-        "acepta el valor que la propia consulta redondeó. *Estricta*: la métrica de "
+        "*Justa*: un cero esperado es opcional (grupos vacíos del SQL de referencia), se "
+        "acepta el valor que la propia consulta redondeó y una fracción expresada como "
+        "porcentaje (18.2 por 0.182). *Estricta*: la métrica de "
         "`eval/run_eval.py` (tolerancia relativa 1e-4 sobre todos los valores esperados).",
     ]
 

@@ -61,13 +61,20 @@ def _decimales(x: float) -> int:
     return 0 if "e" in texto or "." not in texto else len(texto.split(".")[1].rstrip("0"))
 
 
-def coincide_justo(esperado: float, obtenido: float) -> bool:
-    """Igual que `cifras.cerca`, o el obtenido es el esperado redondeado por la consulta
-    (p. ej. `round(x, 1)` en el SQL: 20.7 frente a 20.7148)."""
+def _redondeado(esperado: float, obtenido: float) -> bool:
     if cifras.cerca(esperado, obtenido):
         return True
     d = _decimales(obtenido)
     return d <= 3 and abs(esperado - obtenido) <= 0.5 * 10**-d + 1e-9 and obtenido != 0
+
+
+def coincide_justo(esperado: float, obtenido: float) -> bool:
+    """Igual que `cifras.cerca`, o el obtenido es el esperado redondeado por la consulta
+    (`round(x, 1)` en el SQL: 20.7 frente a 20.7148), o es la fracción esperada
+    expresada como porcentaje (18.2 frente a 0.18198)."""
+    if _redondeado(esperado, obtenido):
+        return True
+    return abs(esperado) <= 1 and _redondeado(100 * esperado, obtenido)
 
 
 def cobertura_justa(esperadas: list[list[float]], obtenidos: list[float]) -> float | None:
