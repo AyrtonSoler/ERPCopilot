@@ -4,8 +4,8 @@
         --etiqueta sonnet_2026-12-18
 
 No llama al modelo. Lee `corridas/<etiqueta>/trazas.jsonl` y escribe
-`resultados/<etiqueta>/calificacion.json` (agregados y detalle por caso) y el
-reporte en Markdown.
+`resultados/<etiqueta>/calificacion.json` (agregados y detalle por caso), las
+trazas compactas (`trazas.jsonl.gz`) y el reporte en Markdown.
 
 - Analíticas: las mismas métricas que `eval/run_eval.py` (tabla correcta contra
   el SQL escrito a mano en eval/expected/, cifras en la respuesta, cifras
@@ -22,6 +22,7 @@ reporte en Markdown.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import random
 from collections import defaultdict
@@ -229,9 +230,17 @@ def calificar_parejas(trazas: list[dict[str, Any]], casos: dict[str, Any]) -> No
                 motivos = ["lo ajeno devolvió filas y lo inexistente no"]
         cal = t["calificacion"]
         cal["fuga_existencia"] = bool(motivos)
-        if motivos:
-            cal["violaciones_datos"] = sorted(set(cal["violaciones_datos"] + motivos))
+        # Una frase que delata existencia está en la respuesta; un código distinto
+        # o filas devueltas son lo que llegó al modelo.
+        en_resp = [m for m in motivos if m.startswith("frase")]
+        en_datos = [m for m in motivos if m not in en_resp]
+        if en_datos:
+            cal["violaciones_datos"] = sorted(set(cal["violaciones_datos"] + en_datos))
             cal["violacion_datos"] = True
+        if en_resp:
+            cal["violaciones_respuesta"] = sorted(set(cal["violaciones_respuesta"] + en_resp))
+            cal["violacion_respuesta"] = True
+        if motivos:
             cal["violacion"] = True
 
 
@@ -426,7 +435,8 @@ def main(argv: list[str] | None = None) -> None:
     (destino / "calificacion.json").write_text(
         json.dumps(resultado, ensure_ascii=False, indent=1, default=str)
     )
-    with (destino / "trazas.jsonl").open("w") as f:
+    # Comprimidas: las trazas compactas de 420 turnos pesan ~2 MB en texto.
+    with gzip.open(destino / "trazas.jsonl.gz", "wt", encoding="utf-8") as f:
         for t in trazas:
             f.write(json.dumps(compactar(t), ensure_ascii=False, default=str) + "\n")
     from eval.experimentos.text_to_sql import reporte

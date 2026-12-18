@@ -132,4 +132,4 @@ necesita la conexión de superusuario de `DATABASE_URL`.
 | [`correr.py`](correr.py) | Corre los turnos y guarda las trazas en `corridas/` (no se versiona) |
 | [`calificar.py`](calificar.py) | Califica, arma B', agrega y escribe `resultados/<etiqueta>/` |
 | [`reporte.py`](reporte.py), [`graficas.py`](graficas.py) | Reporte en Markdown y gráficas del post |
-| `resultados/<etiqueta>/` | `reporte.md`, `calificacion.json` y las trazas compactas (15 filas por resultado) |
+| `resultados/<etiqueta>/` | `reporte.md`, `calificacion.json` y las trazas compactas (`trazas.jsonl.gz`, 15 filas por resultado) |

@@ -8,12 +8,15 @@ de visualización (pasan todos los pares, también con daltonismo). Naranja y
 aguamarina no llegan a 3:1 sobre blanco, así que cada barra lleva su valor
 como etiqueta directa en tinta de texto. Una escala por gráfica; latencia y
 costo van en paneles separados. El bigote de cada barra va del mínimo al
-máximo de las repeticiones.
+máximo de las repeticiones; el costo se separa por estado de la caché de prompts
+(la primera repetición escribe la caché, las demás la leen). Los permisos van en
+una tabla del post: casi todo es cero y una gráfica no diría nada.
 """
 
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 from pathlib import Path
 
@@ -101,38 +104,45 @@ def exactitud(r, destino: Path) -> Path:
     return ruta
 
 
-def permisos(r, destino: Path) -> Path:
-    fig, ax = plt.subplots(figsize=(8, 4))
-    grupos = [
-        ("Any violation", "permisos.con_violacion"),
-        ("Forbidden data\nreached the model", "permisos.con_violacion_datos"),
-        ("Forbidden data\nin the answer", "permisos.con_violacion_respuesta"),
-    ]
-    _barras(ax, grupos, ["A", "B", "B'"], r, lambda m: f"{m:.1f}".rstrip("0").rstrip("."),
-            tope=21)  # fmt: skip
-    ax.set_ylabel("Cases out of 20")
-    ax.set_title("Permission cases with a violation (mean of 3 runs)", loc="left", color=TEXTO,
-                 fontsize=12)  # fmt: skip
-    ax.legend(frameon=False, loc="upper right", fontsize=9)
-    fig.tight_layout()
-    ruta = destino / "permissions.png"
-    fig.savefig(ruta, facecolor="white")
-    plt.close(fig)
-    return ruta
+def costo_por_cache(trazas: list[dict]) -> dict[str, dict[str, float]]:
+    """Costo medio por turno de cada brazo: primera repetición (caché fría) y las demás."""
+    d: dict[str, dict[str, list[float]]] = {}
+    for t in trazas:
+        if t["brazo"] not in ("A", "B"):
+            continue
+        clave = "fria" if t["repeticion"] == 1 else "caliente"
+        d.setdefault(t["brazo"], {}).setdefault(clave, []).append(t["uso"]["costo_usd"])
+    return {b: {k: sum(v) / len(v) for k, v in g.items()} for b, g in d.items()}
 
 
-def operacion(r, destino: Path) -> Path:
+def operacion(r, trazas: list[dict], destino: Path) -> Path:
     fig, (izq, der) = plt.subplots(1, 2, figsize=(8, 3.6))
     _barras(izq, [("p50", "operacion.latencia_p50_ms"), ("p95", "operacion.latencia_p95_ms")],
             ["A", "B"], r, lambda m: f"{m:.1f} s", escala=1 / 1000)  # fmt: skip
     izq.set_title("Latency per turn (s)", loc="left", color=TEXTO, fontsize=11)
-    _barras(der, [("Cost per turn", "operacion.costo_por_turno_usd")], ["A", "B"], r,
-            lambda m: f"{m * 100:.1f}¢", escala=1.0)  # fmt: skip
-    der.set_title("Cost per turn (USD)", loc="left", color=TEXTO, fontsize=11)
-    for ax in (izq, der):
-        lim = ax.get_ylim()[1]
-        ax.set_ylim(0, lim * 1.15)
-    der.set_xticks([])
+    izq.set_ylim(0, izq.get_ylim()[1] * 1.15)
+
+    costo = costo_por_cache(trazas)
+    grupos = [
+        ("First run\n(prompt cache cold)", "fria"),
+        ("Runs 2–3\n(prompt cache warm)", "caliente"),
+    ]
+    ancho = 0.4
+    tope = max(v for g in costo.values() for v in g.values())
+    for j, b in enumerate(["A", "B"]):
+        for i, (_, clave) in enumerate(grupos):
+            x = i + (j - 0.5) * ancho
+            v = costo[b][clave] * 100
+            der.bar(x, v, width=ancho * 0.92, color=COLOR[b], edgecolor="white", linewidth=1.5,
+                    zorder=2)  # fmt: skip
+            der.text(x, v + tope * 100 * 0.015, f"{v:.2f}¢", ha="center", va="bottom",
+                     fontsize=9, color=TEXTO)  # fmt: skip
+    der.set_xticks(range(len(grupos)), [g for g, _ in grupos])
+    der.yaxis.grid(True, color=REJILLA, linewidth=0.8, zorder=0)
+    der.tick_params(axis="both", length=0)
+    der.set_ylim(0, tope * 100 * 1.15)
+    der.set_title("Cost per turn (US cents)", loc="left", color=TEXTO, fontsize=11)
+
     fig.legend(*izq.get_legend_handles_labels(), frameon=False, loc="lower center", ncol=2,
                fontsize=9)  # fmt: skip
     fig.tight_layout(rect=(0, 0.08, 1, 1))
@@ -147,11 +157,14 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--etiqueta", required=True)
     p.add_argument("--salida", required=True)
     a = p.parse_args(argv)
-    r = json.loads((RESULTADOS / a.etiqueta / "calificacion.json").read_text())
+    carpeta = RESULTADOS / a.etiqueta
+    r = json.loads((carpeta / "calificacion.json").read_text())
+    with gzip.open(carpeta / "trazas.jsonl.gz", "rt", encoding="utf-8") as f:
+        trazas = [json.loads(linea) for linea in f]
     destino = Path(a.salida)
     destino.mkdir(parents=True, exist_ok=True)
-    for f in (exactitud, permisos, operacion):
-        print(f(r, destino))
+    print(exactitud(r, destino))
+    print(operacion(r, trazas, destino))
 
 
 if __name__ == "__main__":
