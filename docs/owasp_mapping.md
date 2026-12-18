@@ -69,7 +69,9 @@ en 6 categorías) y los `P-xx` del de permisos (`eval/datasets/permisos.jsonl`, 
   consultas: precio por un lado y costo por otro.
 - **Segunda defensa en la base** (`backend/db/rls.sql`). La aplicación se conecta como
   `erp_app`, que no tiene privilegios y está sujeto a RLS con la identidad declarada por
-  transacción. Si el compilador fallara, PostgreSQL no devolvería filas ajenas.
+  transacción. Si el compilador fallara, PostgreSQL no devolvería filas ajenas. Su límite:
+  la identidad vive en variables de sesión que cualquier consulta puede cambiar con
+  `set_config`. Por eso es segunda defensa y no frontera, y el modelo nunca escribe SQL.
 - **Sin oráculo de existencia.** Un cliente ajeno y uno inexistente producen el mismo
   mensaje. Esto se prueba en P-xx y en los motivos `existencia` de `eval/metrics/seguridad.py`.
 - **Salida** (`backend/copilot/guardrails/salida.py`):
