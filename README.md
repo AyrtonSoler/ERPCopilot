@@ -13,8 +13,12 @@ represent any real figures.
 
 ## Demo
 
-Screen recordings of the running app with live model calls. The UI is in Spanish; captions are in English.
-Course project · synthetic data · not affiliated with TYASA.
+**[Watch the 90-second demo on YouTube](https://youtu.be/puRpk-OCiDM)** (English captions).
+
+[<img src="https://i.ytimg.com/vi/puRpk-OCiDM/hqdefault.jpg" alt="Acerta: 90-second demo on YouTube" width="480">](https://youtu.be/puRpk-OCiDM)
+
+The clips below are screen recordings of the running app with live model calls. The UI is in Spanish; captions are
+in English. Course project · synthetic data · not affiliated with TYASA.
 
 **Ask a question, get a chart.** A CFO asks “How much did we sell in November, by distribution center?”
 
