@@ -11,6 +11,25 @@ I built it solo, end to end, as a course project at Tecnológico de Monterrey (N
 company's public product catalog and documents; **all transactional data is synthetic** (fixed seed) and does not
 represent any real figures.
 
+## Demo
+
+Screen recordings of the running app with live model calls. The UI is in Spanish; captions are in English.
+Course project · synthetic data · not affiliated with TYASA.
+
+**Ask a question, get a chart.** A CFO asks “How much did we sell in November, by distribution center?”
+
+<img src="docs/media/acerta_question_to_chart.gif" alt="The CFO types a question in Spanish and Vera answers with a donut chart by distribution center, a short written answer and a Verified badge" width="720">
+
+**Same question, different role.** The CFO gets margin by product line; the seller is told costs and margins are
+outside that role, by the policy layer and PostgreSQL row-level security rather than by the prompt.
+
+<img src="docs/media/acerta_two_roles.gif" alt="Side by side: the CFO sees a margin chart, the seller gets a refusal and alternatives" width="720">
+
+**Writes need a human.** Vera drafts the order and checks stock, credit and dates; nothing is saved until someone
+clicks Approve.
+
+<img src="docs/media/acerta_approval_card.gif" alt="An order proposal card with five passed checks and Reject and Approve buttons" width="720">
+
 ## Why it is built this way
 
 The interesting part is not the chat: it is keeping an LLM correct and safe when it touches business data.
