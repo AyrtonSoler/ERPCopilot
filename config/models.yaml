@@ -41,7 +41,11 @@ destinos:
     max_reintentos: 1
     max_tokens: 8000
     flujo_ansioso_herramientas: false
+    # Sin decodificación restringida: el esquema JSON va en el sistema.
     salida_estructurada: false
+    # qwen3 piensa por omisión; con el presupuesto de 300 tokens del supervisor el
+    # razonamiento trunca el JSON. Ver docs/writeups/cloud-vs-local.md.
+    sin_pensamiento: true
 
 perfiles:
   cloud:

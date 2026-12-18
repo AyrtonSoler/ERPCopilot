@@ -237,6 +237,28 @@ def test_destino_local_no_manda_parametros_exclusivos_de_anthropic():
     assert "JSON" in p["system"]
     assert textos == []  # la salida estructurada no se transmite como texto
     assert r.uso.costo_usd == 0.0
+    assert "thinking" not in p  # sin_pensamiento no está activo por omisión
+
+
+def test_destino_local_recibe_el_esquema_en_el_sistema():
+    esquema = {
+        "type": "object",
+        "properties": {"tipo": {"type": "string"}, "razon": {"type": "string"}},
+        "required": ["tipo", "razon"],
+    }
+    local = ClienteFalso(FlujoFalso(['{"tipo": "analitica", "razon": "x"}'], modelo="qwen3:14b"))
+    _completar(_enrutador("local", local=local), uso="rapido", esquema=esquema)
+    sistema = local.peticiones[0]["system"]
+    assert '"razon"' in sistema and '"required"' in sistema
+
+
+def test_destino_local_sin_pensamiento_manda_thinking_disabled():
+    cfg = cargar_config().model_copy(deep=True)  # la config real está en caché: no mutarla
+    cfg.destinos["local"].sin_pensamiento = True
+    local = ClienteFalso(FlujoFalso(["ok"], modelo="qwen3:14b"))
+    enr = EnrutadorLLM(perfil="local", config=cfg, clientes={"local": local}, reloj=Reloj())
+    _completar(enr, uso="rapido")
+    assert local.peticiones[0]["thinking"] == {"type": "disabled"}
 
 
 def test_hibrido_cae_a_local_si_la_nube_no_responde():
