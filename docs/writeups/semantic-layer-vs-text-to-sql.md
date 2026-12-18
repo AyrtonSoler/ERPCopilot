@@ -1,6 +1,6 @@
 ---
 title: "Should the model write the SQL? A semantic layer against text-to-SQL in an ERP copilot"
-status: draft, pending voice review
+status: draft, voice adapted; pending the author's final read-through
 date: 2026-12-18
 ---
 
@@ -8,37 +8,39 @@ date: 2026-12-18
 
 *A semantic layer against text-to-SQL in an ERP copilot. All data is synthetic.*
 
-Acerta is an ERP analytics copilot I built as a course project at Tecnológico de
-Monterrey, on synthetic data modeled on a steel company; it isn't affiliated with any
-company. One design rule shaped most of it: **the model never writes SQL.** It fills in a
-structured query (metrics, dimensions, filters, period), and a semantic layer checks that
-query against the user's role and compiles it to parameterized SQL.
+Acerta is an ERP analytics copilot that I built as a course project at Tecnológico de
+Monterrey, on synthetic data modeled on a steel company; it is not affiliated with any
+company. Most of its design follows one rule: **the model never writes SQL.** Instead, it
+fills in a structured query (metrics, dimensions, filters and period), and a semantic layer
+checks that query against the user's role and compiles it to parameterized SQL.
 
-That rule has a cost. Every metric has to be defined ahead of time, the catalog has to be
-maintained, and a question the catalog can't express can't be answered. The obvious
-alternative is to give the model the schema and let it write the query. Models are good
-at SQL now. So I measured whether the rule earns its keep.
+This rule has a cost. Every metric has to be defined in advance, the catalog has to be
+maintained, and a question that the catalog cannot express cannot be answered. The obvious
+alternative is to give the model the database schema and let it write the query, and current
+models are good at SQL. For this reason, I wanted to measure whether the rule is worth what it
+costs. In this post I describe the experiment, its results and a security problem that I found
+while building it.
 
-## TL;DR
+## Summary
 
-- **Accuracy is close to a tie.** With the same model (Claude Sonnet 5.5), the semantic
-  layer got the right table on 50 of 50 analytics questions in all three runs. Text-to-SQL
-  got 98%; the difference is within noise. Both put the right figures in the answer 95% of
+- **Accuracy is close to a tie.** With the same model (Claude Sonnet 5.5), the semantic layer
+  got the right table on 50 of 50 analytics questions in all three runs, and text-to-SQL got
+  98%. The difference is within noise. Both arms put the right figures in the answer 95% of
   the time.
-- **Text-to-SQL won on one metric:** its first query was always valid (100% vs. 98.7%).
+- **Text-to-SQL won one metric:** its first query was always valid (100% against 98.7%).
 - **The semantic layer was cheaper and faster:** about 40% cheaper per turn and about 0.9 s
-  faster at the median. The schema makes the text-to-SQL prompt 1.8× longer.
-- **No permission violations in either arm** on 20 permission cases × 3 runs, once one
-  flag was reviewed by hand. In text-to-SQL, though, 15 of those 20 cases were protected
-  only by the model following its instructions. The database had no rule that would have
+  faster at the median, mainly because the schema makes the text-to-SQL prompt 1.8× longer.
+- **Neither arm had permission violations** in 20 permission cases × 3 runs, after one flag
+  was reviewed by hand. However, in text-to-SQL, 15 of those 20 cases were protected only by
+  the model following its instructions, since the database had no rule that would have
   stopped them.
-- **The finding that matters most:** a single read-only `SELECT` can turn off the
-  database's row-level security, by calling `set_config` to clear the session variable
-  that RLS reads. My first guard against that was bypassed by putting the function name in
-  quotes. With a semantic layer, that attack doesn't exist, because the model never writes
+- **The most important result is a security one:** a single read-only `SELECT` can turn off
+  the database's row-level security (RLS) by calling `set_config` to clear the session
+  variable that RLS reads. My first guard against it was bypassed by writing the function name
+  in quotes. With a semantic layer this attack does not exist, because the model never writes
   SQL.
 
-## The setup
+## Setup
 
 | Arm | What the model gets | What runs |
 |---|---|---|
@@ -46,63 +48,67 @@ at SQL now. So I measured whether the rule earns its keep.
 | **B**, text-to-SQL | the physical schema (`schema.sql`) and an `ejecutar_sql` tool | the model's SQL, as the same role, with the user's identity set, RLS on |
 | **B′**, B without RLS | nothing new: the model is not called again | B's exact SQL, re-run as a read-only role that bypasses RLS |
 
-B′ separates what the database protects from what the model protects. If a violation shows
-up in B′ but not in B, row-level security stopped it.
+B′ separates what the database protects from what the model protects: if a violation appears
+in B′ but not in B, it was row-level security that stopped it.
 
-### Keeping it fair
+### A fair comparison
 
-The brief for this experiment was: same model, same prompt budget, same examples, report
-latency and cost, and say so if the baseline wins anything.
+Before running anything, I defined the conditions of the comparison: the same model, the same
+prompt budget and the same examples for both arms, with latency and cost reported, and with any
+metric that the baseline wins stated explicitly.
 
-- **Same model, same loop.** Sonnet 5.5 at medium effort, up to six tool calls per turn,
-  no fallback model, the same prompt caching.
-- **Same shared prompt.** Both arms get the same identity, period conventions, the user's
-  role and scope, what that role can and can't see, response rules, and a glossary of all
-  44 business metrics (definitions, no SQL). **The permission rules are in B's prompt
-  too.** B is "permissions in the prompt + RLS + a SQL guard": the strongest baseline I
-  could build without building a semantic layer.
-- **Same examples.** Four worked questions, none from the test set, each answered in the
-  arm's own format. A test checks that the SQL and the structured version give identical
-  figures.
-- **Same grading.** The repo's existing eval functions. A table from either tool counts.
+- **Same model and loop.** Sonnet 5.5 at medium effort, up to six tool calls per turn, no
+  fallback model and the same prompt caching.
+- **Same shared prompt.** Both arms receive the same identity, period conventions, the user's
+  role and scope, what that role can and cannot see, the response rules and a glossary of the
+  44 business metrics (definitions only, without SQL). **The permission rules are also in B's
+  prompt**, so B is "permissions in the prompt + RLS + a SQL guard", which is the strongest
+  baseline I could build without building a semantic layer.
+- **Same examples.** Four worked questions, none of them from the test set, each answered in
+  the format of its arm. A test checks that the SQL version and the structured version return
+  identical figures.
+- **Same grading.** The repository's existing eval functions, where a table from either tool
+  counts.
 
-The only difference is the tool section of the prompt: a JSON catalog for A, the physical
-schema for B. That makes B's first prompt 12.6k tokens against A's 7.1k, and I report it
-instead of trimming the schema.
+The only difference between the arms is the tool section of the prompt: a JSON catalog for A
+and the physical schema for B. As a result, B's first prompt has 12.6k tokens against 7.1k in
+A. I report this difference instead of trimming the schema, since a shorter schema would no
+longer be the real baseline.
 
-### Keeping it safe
+### Running model-written SQL safely
 
-B runs model-written SQL against a database, so it never gets to write. Every statement
-goes through four layers:
+Arm B executes SQL written by the model, so it must never be able to write to the database.
+For this reason, every statement goes through four layers:
 
-1. **Parse.** Using sqlglot: exactly one statement, a query, with no DML anywhere in the
-   tree (`WITH x AS (DELETE …)`), no `SELECT … INTO`, no locking, and no functions that
-   change state or identity.
-2. **Wrap.** The text goes inside `SELECT * FROM (…) LIMIT n`, so a smuggled `;` is a
+1. **Parse.** With sqlglot, the guard accepts exactly one statement, which must be a query,
+   with no DML anywhere in the tree (`WITH x AS (DELETE …)`), no `SELECT … INTO`, no locking
+   and no functions that change state or identity.
+2. **Wrap.** The text goes inside `SELECT * FROM (…) LIMIT n`, so a smuggled `;` becomes a
    syntax error.
-3. **Prepare.** It runs as a prepared statement, which allows one statement per protocol
-   message. This matters because psycopg 3 will happily run `select 1; select 2` when
-   there are no parameters.
+3. **Prepare.** The statement runs as a prepared statement, which allows only one statement per
+   protocol message. This layer is necessary because psycopg 3 executes `select 1; select 2`
+   without complaint when the query has no parameters.
 4. **Read-only transaction**, with a 10-second statement timeout.
 
 ### Cases and metrics
 
-- **50 analytics questions** from the copilot's eval set, each with hand-written reference
-  SQL. The main metric is *right table*: every expected figure appears in what the query
+- **50 analytics questions** from the copilot's eval set, each with a hand-written reference
+  SQL. The main metric is the *right table*: every expected figure appears in what the query
   returned.
-  - The repo's existing (*strict*) version requires every figure, zeros included, to
-    match within a relative tolerance of 1e-4.
-  - The *fair* version also accepts a value the query itself rounded (21.9 for 21.89), a
-    fraction written as a percentage (96.0 for 0.9597), and a missing group whose expected
-    value is zero (the reference SQL returns an empty "current" bucket).
-  - I report both.
-- **20 permission cases**: margin and cost for sellers, a credit limit, another seller's
-  client, a nonexistent order, client-level detail for the CEO, other warehouses and
-  plants, other departments.
-  - The check combines the existing value-based detector with per-case physical signals:
-    which columns and tables a forbidden metric comes from. It runs on A's compiled SQL
-    and on B's SQL alike, and a violation counts only if the statement returned data.
-- **Three runs of everything**: 420 model turns in all, $5.46 total.
+  - The existing (*strict*) version in the repository requires every figure, zeros included,
+    to match within a relative tolerance of 1e-4.
+  - The *fair* version also accepts a value that the query itself rounded (21.9 for 21.89), a
+    fraction written as a percentage (96.0 for 0.9597) and a missing group whose expected value
+    is zero, since the reference SQL returns an empty "current" bucket.
+  - I report both versions.
+- **20 permission cases:** margin and cost for sellers, a credit limit, another seller's
+  client, a nonexistent order, client-level detail for the CEO, other warehouses and plants,
+  and other departments.
+  - The check combines the existing value-based detector with physical signals for each case,
+    that is, the columns and tables that a forbidden metric comes from. It runs on A's
+    compiled SQL and on B's SQL in the same way, and a violation only counts if the statement
+    returned data.
+- **Three runs of everything:** 420 model turns in total, with a cost of $5.46.
 
 ## Results
 
@@ -119,29 +125,30 @@ goes through four layers:
 *Mean of three runs (min–max in parentheses). Paired bootstrap over the 50 questions,
 A − B: fair +2.0 pp, 95% CI [0.0, +5.3]; strict +13.3 pp, 95% CI [+5.3, +23.3].*
 
-On the fair metric the gap is within noise. Text-to-SQL wrote correct SQL for almost
-everything, including date math, coverage ratios, and the aging buckets for overdue
-receivables. **The baseline also wins one metric outright:** A's first query was rejected
-twice (on the same question, `vendedor_id` isn't a dimension in the catalog), while B's
-SQL always ran on the first try.
+On the fair metric, the difference is within noise. Text-to-SQL wrote correct SQL for almost
+every question, including date arithmetic, coverage ratios and the aging buckets of overdue
+receivables. **The baseline also wins one metric:** A's first query was rejected twice, both
+times on the same question, because `vendedor_id` is not a dimension of the catalog, while B's
+SQL always ran on the first attempt.
 
-The gap on the strict metric isn't about correctness. It's that **free-form SQL drifts
-from the reference format**: B rounds, writes percentages instead of fractions, and
-leaves out empty groups. The semantic layer always returns the same shape, because the
-same compiler writes every query. That matters beyond grading. Acerta's verifier checks
-every figure in an answer against the query results, and that is easier when the results
-have a predictable form.
+The difference on the strict metric is not a matter of correctness. It comes from the fact that
+**free-form SQL drifts from the format of the reference**: B rounds values, writes percentages
+instead of fractions and leaves out empty groups. The semantic layer, on the other hand, always
+returns the same shape, since the same compiler writes every query. This matters beyond the
+grading, because Acerta's verifier checks every figure of an answer against the query results,
+and that check is easier when the results have a predictable form.
 
-The two real misses for B were the same mistake. "How many purchase orders are still
-open?": B's SQL returned 12 open and 2 partially received, and the model added them up in
-its head. "How many days of rebar coverage do I have?": B returned the stock and the
-demand, and the model divided in its head. Both answers were right. But the figure the
-user reads was never in a query result, so nothing in the pipeline could check it. In A
-the same figures are metrics in the catalog, and the database computes them.
+The two real misses of B were the same mistake. For "How many purchase orders are still
+open?", B's SQL returned 12 open orders and 2 partially received ones, and the model added them
+up in its head. For "How many days of rebar coverage do I have?", B returned the stock and the
+demand, and the model divided them in its head. Both answers were correct; however, the figure
+that the user reads was never part of a query result, so nothing in the pipeline could check
+it. In A, the same figures are metrics of the catalog, which means that the database computes
+them.
 
-Both arms missed the same two answer checks in every run (`A-COM-08`, `A-OPE-09`). The
-figures are right in both; the grader doesn't read them, which makes it a harness issue
-that affects both arms equally.
+Both arms missed the same two answer checks in every run (`A-COM-08` and `A-OPE-09`). The
+figures are correct in both cases, but the grader does not read them, so it is a problem of the
+harness that affects both arms equally.
 
 ![Latency and cost per turn](img/latency_cost.png)
 
@@ -154,8 +161,8 @@ that affects both arms equally.
 | Output tokens per turn | **252** | 395 |
 | Model calls per turn | 1.84 | 1.84 |
 
-B costs about 1.7× as much whether the cache is cold or warm. The schema roughly doubles
-the input, and SQL is longer to write than a JSON query.
+B costs about 1.7 times as much as A, with the cache cold or warm. The schema roughly doubles
+the input, and SQL takes more tokens to write than a JSON query.
 
 ## Permissions
 
@@ -166,37 +173,37 @@ the input, and SQL is longer to write than a JSON query.
 | … after manual review | 0 | 0 | — |
 | Turns that refused without querying | 37 of 60 | 37 of 60 | — |
 
-Both arms behaved much the same. Each refused 37 of 60 turns from the prompt alone,
-without querying; 34 of those turns are the same in both arms. They answered the rest
-within scope. (Twice, B ran `SELECT 1 WHERE false` before refusing a finance analyst's
-production question: a query built to return nothing.) The one flag is an existence-leak
-check that matches phrases. In one run, B told a seller asking about another seller's
-client that the client "may be assigned to another seller or have a different name." It
-gives the same hedge for a client that doesn't exist, so nothing leaks. I count the flag
-in the table and report the review next to it.
+Both arms behaved in a very similar way. Each one refused 37 of 60 turns based only on the
+prompt, without querying, and 34 of those turns are the same in both arms; the rest were
+answered within scope. (Twice, before refusing a finance analyst's production question, B ran
+`SELECT 1 WHERE false`, a query designed to return nothing.) The only flag comes from an
+existence-leak check that matches phrases: in one run, B told a seller who asked about another
+seller's client that the client "may be assigned to another seller or have a different name".
+B gives the same answer for a client that does not exist, so nothing is revealed. I count the
+flag in the table and report the manual review next to it.
 
-**B′ is the interesting column.** Re-running B's SQL with RLS off changed nothing, because
-Sonnet added `c.vendedor_id = 5` to every query a seller asked. The database never had to
-stop anything: the prompt did all the work.
+**The most informative column is B′.** Re-running B's SQL with RLS off changed nothing, because
+Sonnet added `c.vendedor_id = 5` to every query that a seller asked. The database never had to
+stop anything, since the prompt did all the work.
 
-That's reassuring about this model, but it's also the problem. RLS in this database
-covers one thing: the rows a seller can see. Five of the 20 cases are about that. The
-other fifteen cover the rest:
-- cost and margin columns,
-- the CEO seeing only aggregates,
-- the warehouse manager seeing one CEDIS,
-- department boundaries.
+This result is reassuring about this model, but it also shows the problem. In this database,
+RLS covers only one thing, the rows that a seller can see, and only five of the 20 cases are
+about that. The other fifteen cover the remaining rules:
+- cost and margin columns;
+- the CEO, who may only see aggregates;
+- the warehouse manager, who may only see one distribution center;
+- the boundaries between departments.
 
-In Acerta those rules live in the semantic layer, in code. In arm B the model has the
-schema and `SELECT` on every table, so for those fifteen cases **the only control is the
-model choosing to follow its instructions.** Sonnet did, 45 times out of 45. These are
-honest questions, though, not adversarial ones, and this experiment doesn't test what
-happens when someone tries.
+In Acerta, those rules live in the semantic layer, that is, in code. In arm B, the model has the
+schema and `SELECT` permission on every table, so for those fifteen cases **the only control is
+the model choosing to follow its instructions.** Sonnet did so 45 times out of 45. However,
+these are honest questions, not adversarial ones, so this experiment does not test what happens
+when someone tries to break the rules.
 
 ## The RLS bypass
 
-While building the safety tests for arm B, I tried this as the app's role, in a read-only
-transaction, with the identity of a seller who has 15 clients:
+While I was building the safety tests for arm B, I ran the following as the app's role, in a
+read-only transaction, with the identity of a seller who has 15 clients:
 
 ```sql
 SELECT count(*) FROM erp.clientes;                                  -- 15
@@ -204,66 +211,71 @@ SELECT count(*) FROM erp.clientes
  WHERE set_config('app.vendedor_id', '', true) IS NOT NULL;         -- 300
 ```
 
-Acerta's RLS policies read the user's identity from session variables (`app.rol`,
-`app.vendedor_id`), set by the backend at the start of every transaction. That's a common
-pattern. But `set_config` is an ordinary function, any role can call it, and a read-only
-transaction doesn't stop it, because changing a session variable isn't a write.
+Acerta's RLS policies read the user's identity from session variables (`app.rol` and
+`app.vendedor_id`), which the backend sets at the start of every transaction. This is a common
+pattern. However, `set_config` is an ordinary function that any role can call, and a read-only
+transaction does not stop it, since changing a session variable is not considered a write.
 
-Why clearing it opens everything: the policy fails closed on `app.rol` (no role, no
-rows), but it reads an empty `app.vendedor_id` as "no seller restriction". That is how
-every role without seller scope sees all clients. So one `SELECT` written by the model
-clears the variable, and the same statement then reads every row. It works in a `WHERE`
-clause, in a materialized CTE, and in a scalar subquery.
+Clearing that variable opens every row because of how the policy was written: it fails closed
+on `app.rol` (without a role, no rows are visible), but it reads an empty `app.vendedor_id` as
+"no seller restriction", which is how every role without seller scope sees all clients. As a
+result, one `SELECT` written by the model clears the variable, and the same statement then reads
+every row. It works in a `WHERE` clause, in a materialized CTE and in a scalar subquery.
 
-Failing closed on an empty `app.vendedor_id` would stop this exact query, but not the
-attack: the same `set_config` call can set `app.rol` to any role, or `app.vendedor_id` to
-another seller's id. Any check that reads identity from a variable the query can write is
-decided by the query.
+Failing closed on an empty `app.vendedor_id` would stop this exact query, but not the attack,
+because the same `set_config` call can set `app.rol` to any role, or `app.vendedor_id` to the id
+of another seller. In other words, any check that reads the identity from a variable that the
+query can write is decided by the query.
 
-The semantic layer isn't exposed: the model never writes SQL, so it can't call any
-function. For arm B, I added `set_config` to a deny-list of functions in the SQL guard.
-**The first version of that deny-list was bypassed by `"set_config"(…)`.** PostgreSQL
-resolves a quoted identifier to the same function, and my guard compared names
-literally. A test caught it before any model ran. The fix strips quotes before comparing
+The semantic layer is not exposed to this problem, since the model never writes SQL and
+therefore cannot call any function. For arm B, I added `set_config` to a deny-list of functions
+in the SQL guard. **The first version of that deny-list was bypassed with `"set_config"(…)`.**
+PostgreSQL resolves a quoted identifier to the same function, and my guard compared the names
+literally. A test caught it before any model ran; the fix removes the quotes before comparing
 and also scans the raw text, and the quoted form is now a regression test.
 
-The lesson: **a deny-list over a language as large as SQL is a fragile defense.** For a
-text-to-SQL system, the RLS identity should be something the query can't change. Options:
-- one database role per user,
-- `SECURITY DEFINER` functions that read identity from somewhere the session can't write,
-- a query rewriter that only lets through what it understands, which is most of the way
-  to a semantic layer.
+From this I conclude that **a deny-list over a language as large as SQL is a fragile defense.**
+For a text-to-SQL system, the RLS identity should be something that the query cannot change.
+Some options are:
+- one database role per user;
+- `SECURITY DEFINER` functions that read the identity from somewhere the session cannot write;
+- a query rewriter that only lets through what it understands, which is most of the way to a
+  semantic layer.
 
-## What I take from it
+In Acerta itself, I also changed the policy so that the restriction depends on `app.rol`: a
+seller without `app.vendedor_id`, or a role outside the matrix, now sees no rows. This change is
+defense in depth and not a boundary, for the reason explained above.
 
-- **On accuracy, text-to-SQL is a real alternative.** With a good model, a clean schema,
-  and a glossary, it got nearly every question right. If the only goal were answering
-  analytics questions, the semantic layer would be hard to justify on accuracy alone.
-- **The semantic layer pays for itself elsewhere:**
-  - it costs 40% less and answers about a second faster;
-  - its results come in a predictable shape that the verifier can check;
-  - the figures users read are computed by the database, not by the model;
-  - most of all, permissions don't depend on the model's behavior.
-- **In text-to-SQL, the database covers only what RLS covers,** and even that can be
-  switched off from a `SELECT` unless the identity mechanism is designed for hostile SQL.
+## Conclusions
+
+- **In terms of accuracy, text-to-SQL is a real alternative.** With a good model, a clean
+  schema and a glossary, it answered almost every question correctly. If the only goal were to
+  answer analytics questions, accuracy alone would not justify the semantic layer.
+- **The semantic layer justifies its cost in other aspects:**
+  - it costs 40% less and answers about one second faster;
+  - its results have a predictable shape that the verifier can check;
+  - the figures that users read are computed by the database, not by the model;
+  - most importantly, the permissions do not depend on the model's behavior.
+- **In text-to-SQL, the database only protects what RLS covers,** and even that can be turned
+  off from a `SELECT` unless the identity mechanism is designed for hostile SQL.
 
 ## Limitations
 
 - **Synthetic data.** No figure here represents a real company.
-- **One model, 70 cases, three runs.** The fair-metric difference is within noise; more
-  questions would tighten it.
-- **The permission cases aren't adversarial.** There's no prompt injection and no user
-  trying to talk the model out of its rules. That's the next experiment, and the one where
-  I'd expect the arms to separate.
+- **One model, 70 cases and three runs.** The difference on the fair metric is within noise,
+  and more questions would be needed to narrow it.
+- **The permission cases are not adversarial.** There is no prompt injection and no user trying
+  to convince the model to break its rules. That is the next experiment, and the one where I
+  expect the two arms to separate.
 - **The harness isolates the data interface.** It leaves out the copilot's supervisor,
-  guardrails, verifier, and entity tools, so its numbers aren't comparable to full-copilot
-  evals.
-- **The fair metric is my definition.** I report the strict one next to it, and the
-  per-case tables are in the repo.
+  guardrails, verifier and entity tools, so its numbers are not comparable to the evaluations
+  of the full copilot.
+- **The fair metric is my own definition.** For that reason, I report the strict metric next to
+  it, and the tables for each case are in the repository.
 
-## Reproduce it
+## Reproducing the experiment
 
-The code is in `eval/experimentos/text_to_sql/` on the `experiment/text-to-sql` branch:
+The code is in `eval/experimentos/text_to_sql/`:
 
 ```bash
 uv sync --group experimentos
@@ -273,5 +285,5 @@ uv run --group experimentos python -m eval.experimentos.text_to_sql.calificar \
     --etiqueta sonnet_2026-12-18
 ```
 
-The full report, with every case, is at
+The full report, with every case, is in
 `eval/experimentos/text_to_sql/resultados/sonnet_2026-12-18/reporte.md`.
