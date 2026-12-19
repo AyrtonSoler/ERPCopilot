@@ -7,6 +7,8 @@ de la app, el copiloto es **Vera**, la asistente a la que el usuario le escribe.
 solo los datos de la empresa, con los permisos del usuario que pregunta. La demo usa el catálogo y los documentos públicos de TYASA; **todos los datos
 transaccionales son sintéticos y no representan cifras de TYASA**.
 
+**Demo de 90 s en video** (subtítulos en inglés): [youtu.be/puRpk-OCiDM](https://youtu.be/puRpk-OCiDM).
+
 ## Entregas
 
 | Evidencia | Documento | Contenido |

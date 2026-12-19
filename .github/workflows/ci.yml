@@ -1,0 +1,72 @@
+# Integración continua: estilo (lo mismo que `make lint`) y la suite de pruebas,
+# incluidas las marcadas `db`, contra PostgreSQL 16 con pgvector. Las pruebas
+# que llaman al modelo real o descargan modelos (`llm`, `modelos`) se omiten
+# solas: necesitan RUN_LLM_TESTS / RUN_MODEL_TESTS.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked --only-dev
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: erp
+          POSTGRES_PASSWORD: erp
+          POSTGRES_DB: erp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U erp -d erp"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      # Credenciales de demo de la base efímera del job; no son secretos.
+      DATABASE_URL: postgresql://erp:erp@localhost:5432/erp
+      APP_DATABASE_URL: postgresql://erp_app:erp_app@localhost:5432/erp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # Las pruebas `db` se omiten si no hay PostgreSQL. Aquí siempre debe haberlo,
+      # así que una omisión por ese motivo hace fallar el job en vez de pasar en verde.
+      - name: pytest
+        run: |
+          set -o pipefail
+          uv run --no-sync pytest -rs | tee pytest.txt
+          if grep -q "PostgreSQL no disponible" pytest.txt; then
+            echo "::error::Las pruebas de BD se omitieron: PostgreSQL no estaba disponible"
+            exit 1
+          fi

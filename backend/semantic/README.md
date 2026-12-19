@@ -42,7 +42,7 @@ catálogo YAML + roles.yaml ─┘
 La aplicación se conecta como `erp_app`, un rol sin privilegios. En cada transacción declara `app.rol`, `app.usuario_id` y, solo para vendedores, `app.vendedor_id`.
 
 - Las políticas de `clientes`, `pedidos`, `pedido_lineas`, `contactos`, `facturas` y `pagos` limitan las filas a la cartera del vendedor aunque alguien se salte el compilador.
-- Sin identidad declarada no se ve ninguna fila.
+- Sin identidad declarada no se ve ninguna fila. Tampoco con un rol que no está en la matriz, ni como vendedor sin `app.vendedor_id`: la restricción depende de `app.rol`, no de si la variable viene vacía.
 - La identidad vive solo durante la transacción de solo lectura del ejecutor.
 
 ## Ejemplo
