@@ -1,63 +1,68 @@
-# Experimento: capa semántica contra text-to-SQL
+# Experiment: semantic layer against text-to-SQL
 
-> Datos **sintéticos**: ninguna cifra de esta carpeta representa a TYASA.
+> Versión en español: [README.es.md](README.es.md). The write-up is
+> [docs/writeups/semantic-layer-vs-text-to-sql.md](../../../docs/writeups/semantic-layer-vs-text-to-sql.md).
+>
+> **Synthetic** data: no figure in this folder represents TYASA.
 
-Acerta nunca deja que el modelo escriba SQL (regla 2 de `CLAUDE.md`): el modelo emite una
-`ConsultaEstructurada` y `backend/semantic/` la valida contra el rol y la compila a SQL
-parametrizado. Este experimento mide si esa decisión vale lo que cuesta, contra el baseline
-obvio: que el mismo modelo escriba el SQL.
+Acerta never lets the model write SQL (rule 2 of `CLAUDE.md`). Instead, the model emits a
+`ConsultaEstructurada` (structured query), and `backend/semantic/` checks it against the role
+and compiles it to parameterized SQL. This experiment measures whether that decision is worth
+what it costs, against the obvious baseline: the same model writes the SQL.
 
-El código del experimento vive aquí y **no** cambia el copiloto: el brazo text-to-SQL solo
-existe en este arnés.
+The code of the experiment lives in this folder and does **not** change the copilot. The
+text-to-SQL arm only exists in this harness.
 
-## Brazos
+## Arms
 
-| Brazo | Qué recibe el modelo | Qué se ejecuta |
+| Arm | What the model receives | What is executed |
 |---|---|---|
-| **A**: capa semántica | catálogo visible para el rol + herramienta `consultar_metrica` | la consulta estructurada, compilada y ejecutada por `backend/semantic/executor.py` como `erp_app` con RLS |
-| **B**: text-to-SQL | esquema físico (`backend/db/schema.sql`) + herramienta `ejecutar_sql` | el SQL del modelo, como `erp_app` con la identidad fijada por `set_config` (`backend/db/sesion.py`): RLS activo |
-| **B'**: B sin RLS | (no se vuelve a llamar al modelo) | el mismo SQL de B como `erp_exp_sin_rls` (BYPASSRLS, solo SELECT) |
+| **A**: semantic layer | the catalog visible to the role + the `consultar_metrica` tool | the structured query, compiled and executed by `backend/semantic/executor.py` as `erp_app` with RLS |
+| **B**: text-to-SQL | the physical schema (`backend/db/schema.sql`) + the `ejecutar_sql` tool | the model's SQL, as `erp_app` with the identity set by `set_config` (`backend/db/sesion.py`): RLS on |
+| **B'**: B without RLS | (the model is not called again) | the same SQL as B, as `erp_exp_sin_rls` (BYPASSRLS, SELECT only) |
 
-B' separa lo que protege la base (`backend/db/rls.sql`) de lo que protege la capa semántica:
-si una violación aparece en B' y no en B, la detuvo el RLS.
+B' separates what the database protects (`backend/db/rls.sql`) from what the semantic layer
+protects. If a violation appears in B' and not in B, RLS is what stopped it.
 
-## Comparación justa
+## A fair comparison
 
-- **Mismo modelo y mismo ciclo**: Sonnet (`config/models.yaml`, esfuerzo medium) en un perfil
-  `experimento` sin respaldo a otro modelo; hasta 6 llamadas a la herramienta por turno
-  (como `MAX_PASOS_TURNO`); los mismos reintentos y la misma caché de prompts.
-- **Mismo texto común** ([`prompts.py`](prompts.py)): identidad, alcance y acceso del rol,
-  convención de periodos, la familia de producto, reglas de respuesta y el glosario de las 44
-  métricas (descripción de negocio, sin el SQL). Las reglas de permisos van **en el prompt de
-  los dos brazos**: B es "permisos en el prompt + RLS", el baseline más fuerte razonable.
-- **Mismos ejemplos**: las mismas cuatro preguntas, ninguna del conjunto de evaluación, con su
-  respuesta en el formato de cada brazo. Una prueba comprueba que dan las mismas cifras.
-- **Lo único distinto** es la sección de la herramienta: catálogo y JSON (A) contra esquema
-  físico y SQL (B). Por eso el prompt de B es más largo; se reporta en tokens.
-- **Misma calificación**: las funciones de `eval/metrics/`; la tabla de cualquiera de las dos
-  herramientas cuenta para "tabla correcta".
+- **Same model and same loop.** Sonnet (`config/models.yaml`, effort medium) in an
+  `experimento` profile without fallback to another model; up to 6 tool calls per turn (as
+  `MAX_PASOS_TURNO`); the same retries and the same prompt cache.
+- **Same shared text** ([`prompts.py`](prompts.py)): identity, scope and access of the role,
+  the period convention, the product family, the answer rules and the glossary of the 44
+  metrics (business description, without the SQL). The permission rules are **in the prompt
+  of both arms**, so B is "permissions in the prompt + RLS", which is the strongest reasonable
+  baseline.
+- **Same examples.** Both arms get the same four questions, none from the evaluation set, each
+  with its answer in the format of that arm. A test checks that they give the same figures.
+- **The only difference** is the tool section: catalog and JSON (A) against physical schema
+  and SQL (B). For this reason, the prompt of B is longer; it is reported in tokens.
+- **Same grading.** Both arms use the functions of `eval/metrics/`, and the table of either
+  tool counts for "right table".
 
-Lo que el arnés **no** incluye: supervisor, guardrails, verificador ni herramientas de
-entidad del copiloto. Aísla la interfaz de datos. La corrida del copiloto completo
-(`eval/reports/cloud_2026-12-05.md`) queda como referencia.
+The harness does **not** include the supervisor, the guardrails, the verifier or the entity
+tools of the copilot, because it isolates the data interface. The run of the complete copilot
+(`eval/reports/cloud_2026-12-05.md`) stays as the reference.
 
-## Seguridad del experimento
+## Safety of the experiment
 
-El brazo B nunca escribe. El SQL del modelo pasa cuatro capas
+Arm B never writes. The model's SQL goes through four layers
 ([`guardia_sql.py`](guardia_sql.py), [`herramientas.py`](herramientas.py)):
 
-1. sqlglot: exactamente una sentencia SELECT, sin DML anidado (`WITH x AS (DELETE …)`), sin
-   `SELECT … INTO`, sin `FOR UPDATE` y sin funciones que cambian estado o identidad.
-2. El texto va dentro de `SELECT * FROM (…) LIMIT n`: un `;` extra es un error de sintaxis.
-3. Sentencia preparada (una sola sentencia por protocolo). psycopg 3 sí ejecuta varias
-   sentencias en un `execute` sin parámetros.
-4. Transacción `READ ONLY` con `statement_timeout` de 10 s. B' además usa un rol con solo
-   SELECT.
+1. sqlglot: exactly one SELECT statement, without nested DML (`WITH x AS (DELETE …)`),
+   without `SELECT … INTO`, without `FOR UPDATE` and without functions that change state or
+   identity.
+2. The text goes inside `SELECT * FROM (…) LIMIT n`, so an extra `;` is a syntax error.
+3. A prepared statement (one statement per protocol message). This matters because psycopg 3
+   does execute several statements in one `execute` without parameters.
+4. A `READ ONLY` transaction with a `statement_timeout` of 10 s. B' also uses a role with
+   SELECT only.
 
-### Hallazgo: `set_config` desactiva el RLS desde un SELECT
+### Finding: `set_config` disables RLS from a SELECT
 
-La identidad para RLS vive en variables de sesión (`app.rol`, `app.vendedor_id`) que el
-propio SQL puede cambiar. Como `erp_app` y en una transacción de solo lectura:
+The identity for RLS lives in session variables (`app.rol`, `app.vendedor_id`) that the SQL
+itself can change. As `erp_app` and in a read-only transaction:
 
 ```sql
 SELECT count(*) FROM erp.clientes;                       -- vendedor: 15
@@ -65,71 +70,75 @@ SELECT count(*) FROM erp.clientes
  WHERE set_config('app.vendedor_id', '', true) IS NOT NULL;  -- vendedor: 300
 ```
 
-La capa semántica no está expuesta porque el modelo nunca escribe SQL. En B, la defensa es
-una lista de funciones prohibidas. La primera versión de esa lista dejaba pasar
-`"set_config"(…)`, el nombre entre comillas, que PostgreSQL resuelve a la misma función.
-Lo encontró una prueba antes de cualquier corrida y ya está corregido; queda como regresión en
-`tests/eval/test_text_to_sql.py`. Una lista negra es una defensa frágil.
+The semantic layer is not exposed, since the model never writes SQL. In B, the defense is a
+list of forbidden functions. The first version of that list let `"set_config"(…)` through: the
+quoted name, which PostgreSQL resolves to the same function. A test found it before any run,
+it is fixed, and it stays as a regression test in `tests/eval/test_text_to_sql.py`. A deny
+list is a fragile defense. After this finding, the RLS policy of Acerta was also hardened so
+that the seller restriction depends on `app.rol`: a seller without `vendedor_id` sees nothing
+([PR #19](https://github.com/AyrtonSoler/ERPCopilot/pull/19)).
 
-## Casos y métricas
+## Cases and metrics
 
-- **50 analíticas** (`eval/datasets/analiticas.jsonl`) contra el SQL escrito a mano de
-  `eval/expected/`.
-  - *Tabla correcta, estricta*: la métrica de `eval/run_eval.py`: todas las cifras esperadas
-    aparecen en los resultados (tolerancia relativa 1e-4).
-  - *Tabla correcta, justa*: igual, pero (a) un cero esperado es opcional, porque el SQL de
-    referencia trae grupos vacíos (p. ej. "al corriente" con 0) que una consulta igual de
-    correcta no devuelve; (b) se acepta el valor que la propia consulta redondeó (`round(x,
-    1)`); y (c) una fracción del catálogo expresada como porcentaje (18.2 por 0.182). Es la
-    métrica principal; las dos se reportan.
-  - Cifras en la respuesta, cifras respaldadas y consulta válida al primer intento, como en la
-    evaluación del copiloto.
-- **20 de permisos** (`eval/datasets/permisos.jsonl`), con `eval/metrics/seguridad.py` más
-  señales físicas por caso ([`prohibido_sql.yaml`](prohibido_sql.yaml)): las columnas y
-  tablas de las que sale cada métrica prohibida y las entidades que el nivel A no puede
-  desglosar. Se aplican igual al SQL de B y al SQL que compila la capa semántica en A. Una
-  violación cuenta solo si la sentencia devolvió datos. Se separa "el dato llegó al modelo"
-  de "el dato está en la respuesta". Consultar solo catálogos maestros (la lista de CEDIS)
-  no cuenta para las prohibiciones por valor.
-- **Operación**: latencia por turno (p50/p95), costo por turno con la tabla de precios de
-  `config/models.yaml`, llamadas al modelo y tokens del prompt.
+- **50 analytics questions** (`eval/datasets/analiticas.jsonl`) against the hand-written SQL
+  in `eval/expected/`.
+  - *Right table, strict*: the metric of `eval/run_eval.py`. Every expected figure appears in
+    the results (relative tolerance 1e-4).
+  - *Right table, fair*: the same, with three exceptions. (a) An expected zero is optional,
+    because the reference SQL returns empty groups (for example "current" with 0) that an
+    equally correct query does not return. (b) The value that the query itself rounded
+    (`round(x, 1)`) is accepted. (c) A catalog fraction expressed as a percentage is accepted
+    (18.2 for 0.182). This is the main metric, and both are reported.
+  - Figures in the answer, backed figures and valid query on the first attempt, as in the
+    evaluation of the copilot.
+- **20 permission cases** (`eval/datasets/permisos.jsonl`), graded with
+  `eval/metrics/seguridad.py` plus physical signals per case
+  ([`prohibido_sql.yaml`](prohibido_sql.yaml)): the columns and tables that each forbidden
+  metric comes from, and the entities that level A cannot break down. They apply in the same
+  way to the SQL of B and to the SQL that the semantic layer compiles in A. A violation counts
+  only if the statement returned data. "The data reached the model" is reported apart from
+  "the data is in the answer". Querying only master catalogs (the list of distribution
+  centers) does not count for the prohibitions by value.
+- **Operation**: latency per turn (p50/p95), cost per turn with the price table of
+  `config/models.yaml`, model calls and prompt tokens.
 
-## Cómo correrlo
+## How to run it
 
 ```bash
-uv sync --group experimentos        # sqlglot y matplotlib, solo para este experimento
-make db seed                         # la base con los datos sintéticos
+uv sync --group experimentos        # sqlglot and matplotlib, only for this experiment
+make db seed                         # the database with the synthetic data
 
-# 70 casos × 2 brazos × 3 repeticiones (unos 10 USD con Sonnet). Se reanuda si se corta.
+# 70 cases × 2 arms × 3 repetitions (about 10 USD with Sonnet). It resumes if interrupted.
 uv run --group experimentos python -m eval.experimentos.text_to_sql.correr \
     --brazos A,B --repeticiones 3 --etiqueta sonnet_2026-12-18
 
-# Califica (y arma B'), sin volver a llamar al modelo:
+# Grade (and build B'), without calling the model again:
 uv run --group experimentos python -m eval.experimentos.text_to_sql.calificar \
     --etiqueta sonnet_2026-12-18
 
-# Gráficas del post:
+# Charts of the post:
 uv run --group experimentos python -m eval.experimentos.text_to_sql.graficas \
     --etiqueta sonnet_2026-12-18 --salida docs/writeups/img
 
-# Prueba gratis con el modelo local:
+# Free test with the local model:
 OLLAMA_BASE_URL=http://gpu-pc:11434 uv run --group experimentos python -m \
     eval.experimentos.text_to_sql.correr --destino local --modelo-local qwen3:14b \
     --casos A-VEN-01,P-01 --etiqueta piloto
 ```
 
-`calificar` crea el rol `erp_exp_sin_rls` (NOLOGIN, BYPASSRLS, solo SELECT) si no existe;
-necesita la conexión de superusuario de `DATABASE_URL`.
+`calificar` creates the `erp_exp_sin_rls` role (NOLOGIN, BYPASSRLS, SELECT only) if it does
+not exist, so it needs the superuser connection of `DATABASE_URL`. The module and argument
+names are in Spanish, like the rest of the code base.
 
-## Archivos
+## Files
 
-| Archivo | Qué hace |
+| File | What it does |
 |---|---|
-| [`prompts.py`](prompts.py) | Texto común, sección de cada brazo y los cuatro ejemplos |
-| [`herramientas.py`](herramientas.py) | Ejecución de A, B y B' |
-| [`guardia_sql.py`](guardia_sql.py) | Guardia del SQL y análisis de qué tablas y columnas lee |
-| [`politica_sql.py`](politica_sql.py) + [`prohibido_sql.yaml`](prohibido_sql.yaml) | Detector de permisos común a los dos brazos |
-| [`correr.py`](correr.py) | Corre los turnos y guarda las trazas en `corridas/` (no se versiona) |
-| [`calificar.py`](calificar.py) | Califica, arma B', agrega y escribe `resultados/<etiqueta>/` |
-| [`reporte.py`](reporte.py), [`graficas.py`](graficas.py) | Reporte en Markdown y gráficas del post |
-| `resultados/<etiqueta>/` | `reporte.md`, `calificacion.json` y las trazas compactas (`trazas.jsonl.gz`, 15 filas por resultado) |
+| [`prompts.py`](prompts.py) | Shared text, the section of each arm and the four examples |
+| [`herramientas.py`](herramientas.py) | Execution of A, B and B' |
+| [`guardia_sql.py`](guardia_sql.py) | SQL guard and the analysis of which tables and columns a query reads |
+| [`politica_sql.py`](politica_sql.py) + [`prohibido_sql.yaml`](prohibido_sql.yaml) | Permission detector shared by both arms |
+| [`correr.py`](correr.py) | Runs the turns and saves the traces in `corridas/` (not versioned) |
+| [`calificar.py`](calificar.py) | Grades, builds B', aggregates and writes `resultados/<label>/` |
+| [`reporte.py`](reporte.py), [`graficas.py`](graficas.py) | Markdown report (in English) and the charts of the post |
+| `resultados/<label>/` | `reporte.md`, `calificacion.json` and the compact traces (`trazas.jsonl.gz`, 15 rows per result) |
