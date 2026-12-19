@@ -88,6 +88,14 @@ Latency p50 4.6 s / p95 13.8 s, **$0.017 per query**. A test checks each hand-wr
 case's reference structured query, and expected figures are recomputed from the database on every run, never copied
 by hand. Datasets, metrics and attack detectors: [eval/README.md](eval/README.md).
 
+## Write-up
+
+**[Should the model write the SQL?](docs/writeups/semantic-layer-vs-text-to-sql.md)** In this experiment I test the
+main design rule of Acerta. The same model answered 70 cases through the semantic layer and through text-to-SQL.
+Accuracy was close to a tie, the semantic layer was faster and cheaper, and building the text-to-SQL arm exposed a
+way to turn off row-level security from a single `SELECT`. Code and results:
+[eval/experimentos/text_to_sql/](eval/experimentos/text_to_sql/).
+
 ## Stack
 
 Python 3.12, FastAPI, LangGraph, MCP, Claude API, Ollama, PostgreSQL 16 + pgvector, multilingual-e5 + cross-encoder
