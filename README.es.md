@@ -32,6 +32,7 @@ El modelo financiero se recalcula con `uv run python docs/evidencia2/caso_negoci
 | [`docs/demo.md`](docs/demo.md) | Guion de la demo y plan B |
 | [`docs/api.md`](docs/api.md) | Contrato de la API (SSE del chat, transacciones, pantallas) |
 | [`eval/README.md`](eval/README.md) | Evaluación y red-teaming: conjuntos, métricas, reporte |
+| [`docs/writeups/semantic-layer-vs-text-to-sql.md`](docs/writeups/semantic-layer-vs-text-to-sql.md) | Write-up (en inglés): capa semántica contra text-to-SQL, con el experimento en [`eval/experimentos/text_to_sql/`](eval/experimentos/text_to_sql/) |
 
 Estado: Evidencias 1 y 2 completas.
 

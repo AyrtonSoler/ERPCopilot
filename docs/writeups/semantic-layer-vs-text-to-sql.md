@@ -1,7 +1,6 @@
 ---
 title: "Should the model write the SQL? A semantic layer against text-to-SQL in an ERP copilot"
-status: draft, voice adapted; pending the author's final read-through
-date: 2026-12-18
+date: 2026-12-19
 ---
 
 # Should the model write the SQL?
